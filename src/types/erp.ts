@@ -18,10 +18,11 @@ export type PaymentMethod = 'Naqd' | 'Karta' | 'Nasiya';
 export type KitchenOrderStatus = 'PENDING' | 'COOKING' | 'READY';
 
 export interface Employee {
-  id: number;
+  id: string;
   name: string;
   role: UserRole;
   login: string;
+  pinHash?: string;
   salary: number;
   workedDays: number;
   absentDays: number;
@@ -32,7 +33,7 @@ export interface Employee {
 }
 
 export interface DemoAccountChip {
-  id: number;
+  id: string;
   name: string;
   role: UserRole;
   login: string;
@@ -40,7 +41,7 @@ export interface DemoAccountChip {
 }
 
 export interface Product {
-  id: number;
+  id: string;
   name: string;
   barcode: string;
   price: number;
@@ -55,24 +56,25 @@ export interface KitchenDish {
   id: string;
   name: string;
   price: number;
-  ingredientId: number | null;
+  ingredientId: string | null;
   ingredientUse: number;
 }
 
 export interface KitchenOrder {
-  id: number;
+  id: string;
+  orderNumber: number;
   table: string;
   dishName: string;
   qty: number;
   total: number;
   status: KitchenOrderStatus;
   time: string;
-  ingredientId: number | null;
+  ingredientId: string | null;
   ingredientUse: number;
 }
 
 export interface TransferRecord {
-  id: number;
+  id: string;
   time: string;
   product: string;
   qty: number;
@@ -81,7 +83,7 @@ export interface TransferRecord {
 }
 
 export interface ActivityLog {
-  id: number;
+  id: string;
   time: string;
   text: string;
   badge: string;
@@ -96,7 +98,7 @@ export interface FinancialSummary {
 }
 
 export interface CartItem {
-  productId: number;
+  productId: string;
   name: string;
   price: number;
   qty: number;
@@ -110,15 +112,4 @@ export interface ReceiptData {
   total: number;
   items: { name: string; qty: number; price: number; subtotal: number }[];
   createdAt: string;
-}
-
-export interface BootstrapPayload {
-  user: Employee;
-  financialSummary: FinancialSummary;
-  employees: Employee[];
-  products: Product[];
-  kitchenDishes: KitchenDish[];
-  kitchenOrders: KitchenOrder[];
-  transferHistory: TransferRecord[];
-  activityLogs: ActivityLog[];
 }

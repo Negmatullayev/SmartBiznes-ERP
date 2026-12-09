@@ -1,10 +1,10 @@
-import type { BootstrapPayload, TabId, UserRole } from '../types/erp';
+import type { KitchenOrder, TabId, UserRole } from '../types/erp';
 
 export interface RoleMenuItem {
   id: TabId;
   label: string;
   icon: string;
-  badgeFn?: (data: BootstrapPayload) => number;
+  badgeFn?: (data: { kitchenOrders: KitchenOrder[] }) => number;
 }
 
 export interface RoleConfigItem {

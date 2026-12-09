@@ -8,7 +8,7 @@ interface AccountingTabProps {
   employees: Employee[];
   onRecordExpense: (payload: {
     type: 'ADVANCE' | 'STORE_EXPENSE';
-    employeeId?: number;
+    employeeId?: string;
     amount: number;
     note: string;
   }) => Promise<void>;
@@ -21,7 +21,7 @@ export function AccountingTab({
 }: AccountingTabProps) {
   const [showExpenseModal, setShowExpenseModal] = useState(false);
   const [expType, setExpType] = useState<'ADVANCE' | 'STORE_EXPENSE'>('ADVANCE');
-  const [expEmpId, setExpEmpId] = useState<number>(employees[0]?.id ?? 1);
+  const [expEmpId, setExpEmpId] = useState<string>(employees[0]?.id ?? '');
   const [expAmount, setExpAmount] = useState(500000);
   const [expNote, setExpNote] = useState('');
   const [isSaving, setIsSaving] = useState(false);
@@ -103,7 +103,7 @@ export function AccountingTab({
           <button
             type="button"
             onClick={() => {
-              setExpEmpId(employees[0]?.id ?? 1);
+              setExpEmpId(employees[0]?.id ?? '');
               setShowExpenseModal(true);
             }}
             className="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold flex items-center gap-1.5 w-fit whitespace-nowrap shrink-0"
@@ -205,7 +205,7 @@ export function AccountingTab({
                   </label>
                   <select
                     value={expEmpId}
-                    onChange={(e) => setExpEmpId(Number(e.target.value))}
+                    onChange={(e) => setExpEmpId(e.target.value)}
                     className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm"
                   >
                     {employees.map((e) => (

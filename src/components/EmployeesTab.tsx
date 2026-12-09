@@ -96,7 +96,7 @@ export function EmployeesTab({ employees, onAddEmployee }: EmployeesTabProps) {
                     <td className="py-3.5 px-4 text-xs text-slate-500 dark:text-slate-400">
                       <span className="inline-flex items-center gap-1.5">
                         <ShieldCheck className="w-3.5 h-3.5 text-emerald-600" />
-                        Shifrlangan (scrypt)
+                        Shifrlangan (SHA-256)
                       </span>
                     </td>
                     <td className="py-3.5 px-4 font-bold tabular-nums">{formatMoney(emp.salary)}</td>

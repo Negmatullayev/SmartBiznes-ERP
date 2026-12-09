@@ -8,9 +8,11 @@ interface LoginScreenProps {
   isDark: boolean;
   isLoading: boolean;
   errorMessage: string;
+  googleEmail?: string | null;
   onToggleTheme: () => void;
   onLogin: (login: string, password: string) => Promise<void>;
   onResetDemo: () => Promise<void>;
+  onGoogleSignOut?: () => Promise<void>;
   onInfoToast: (msg: string) => void;
 }
 
@@ -19,9 +21,11 @@ export function LoginScreen({
   isDark,
   isLoading,
   errorMessage,
+  googleEmail,
   onToggleTheme,
   onLogin,
   onResetDemo,
+  onGoogleSignOut,
   onInfoToast,
 }: LoginScreenProps) {
   const [username, setUsername] = useState('');
@@ -124,15 +128,29 @@ export function LoginScreen({
             </form>
           </div>
 
-          <div className="mt-6 pt-4 border-t border-slate-100 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs text-slate-500 dark:text-slate-400">
-            <span>Muallif: Abubakr Nigmatullayev · 2026-12-09</span>
-            <button
-              type="button"
-              onClick={onResetDemo}
-              className="text-indigo-600 dark:text-indigo-400 font-bold hover:underline whitespace-nowrap shrink-0 text-left sm:text-right"
-            >
-              Ma&apos;lumotlarni 0 ga tiklash
-            </button>
+          <div className="mt-6 pt-4 border-t border-slate-100 dark:border-slate-800 space-y-2 text-xs text-slate-500 dark:text-slate-400">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <span>Muallif: Abubakr Nigmatullayev · 2026-12-09</span>
+              <button
+                type="button"
+                onClick={onResetDemo}
+                className="text-indigo-600 dark:text-indigo-400 font-bold hover:underline whitespace-nowrap shrink-0 text-left sm:text-right"
+              >
+                Ma&apos;lumotlarni 0 ga tiklash
+              </button>
+            </div>
+            {googleEmail && onGoogleSignOut && (
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pt-1">
+                <span className="truncate">Cloud baza: {googleEmail}</span>
+                <button
+                  type="button"
+                  onClick={() => void onGoogleSignOut()}
+                  className="text-rose-600 dark:text-rose-400 font-bold hover:underline whitespace-nowrap shrink-0 text-left sm:text-right"
+                >
+                  Google hisobdan chiqish
+                </button>
+              </div>
+            )}
           </div>
         </div>
 

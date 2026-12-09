@@ -6,7 +6,7 @@ import { formatMoney } from '../utils/format';
 interface WarehouseTabProps {
   products: Product[];
   transferHistory: TransferRecord[];
-  onTransfer: (productId: number, destination: 'STORE' | 'KITCHEN', qty: number) => Promise<void>;
+  onTransfer: (productId: string, destination: 'STORE' | 'KITCHEN', qty: number) => Promise<void>;
   onAddProduct: (name: string, price: number, warehouseQty: number) => Promise<void>;
 }
 
@@ -16,7 +16,7 @@ export function WarehouseTab({
   onTransfer,
   onAddProduct,
 }: WarehouseTabProps) {
-  const [selectedProdId, setSelectedProdId] = useState<number>(products[0]?.id ?? 0);
+  const [selectedProdId, setSelectedProdId] = useState<string>(products[0]?.id ?? '');
   const [destination, setDestination] = useState<'STORE' | 'KITCHEN'>('STORE');
   const [transferQty, setTransferQty] = useState<number>(10);
   const [isTransferring, setIsTransferring] = useState(false);
@@ -81,11 +81,11 @@ export function WarehouseTab({
             <select
               value={selectedProdId}
               disabled={products.length === 0}
-              onChange={(e) => setSelectedProdId(Number(e.target.value))}
+              onChange={(e) => setSelectedProdId(e.target.value)}
               className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm font-semibold disabled:opacity-60"
             >
               {products.length === 0 ? (
-                <option value={0}>Skladda tovar yo&apos;q</option>
+                <option value="">Skladda tovar yo&apos;q</option>
               ) : (
                 products.map((p) => (
                   <option key={p.id} value={p.id}>

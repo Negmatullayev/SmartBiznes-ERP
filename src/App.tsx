@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { onAuthStateChanged, signInWithPopup, signOut, type User } from 'firebase/auth';
 import {
   BarChart3,
   Clock,
@@ -18,27 +19,12 @@ import {
   Wallet,
   X,
 } from 'lucide-react';
-import {
-  addEmployeeRequest,
-  addExpenseRequest,
-  addProductRequest,
-  ApiError,
-  checkoutPosRequest,
-  createKitchenDishRequest,
-  createKitchenOrderRequest,
-  fetchDemoAccounts,
-  loginRequest,
-  logoutRequest,
-  resetDemoRequest,
-  transferWarehouseStockRequest,
-  updateKitchenOrderStatusRequest,
-  verifyFaceIdRequest,
-} from './api/client';
 import { AccountingTab } from './components/AccountingTab';
 import { DashboardTab } from './components/DashboardTab';
 import { EmployeesTab } from './components/EmployeesTab';
 import { FaceIdJournalTab } from './components/FaceIdJournalTab';
 import { FaceIdLockGate } from './components/FaceIdLockGate';
+import { GoogleAuthGate } from './components/GoogleAuthGate';
 import { KitchenStockTab } from './components/KitchenStockTab';
 import { KitchenTab } from './components/KitchenTab';
 import { LoginScreen } from './components/LoginScreen';
@@ -46,8 +32,24 @@ import { PosTab } from './components/PosTab';
 import { StoreReportTab } from './components/StoreReportTab';
 import { ToastContainer, type ToastItem } from './components/ToastContainer';
 import { WarehouseTab } from './components/WarehouseTab';
+import { auth, googleProvider, testConnection } from './firebase';
+import {
+  addWarehouseProductFs,
+  addWorkspaceEmployeeFs,
+  advanceKitchenOrderStatusFs,
+  checkoutPosSaleFs,
+  createKitchenDishFs,
+  createKitchenOrderFs,
+  ensureWorkspaceInitialized,
+  hashPinSha256,
+  recordExpenseOrAdvanceFs,
+  resetWorkspaceToZeroFs,
+  subscribeWorkspaceData,
+  transferWarehouseStockFs,
+  verifyEmployeeFaceIdFs,
+  type WorkspaceSnapshotData,
+} from './services/firestoreErp';
 import type {
-  BootstrapPayload,
   CartItem,
   DemoAccountChip,
   KitchenOrderStatus,
@@ -84,16 +86,33 @@ function renderNavIcon(iconName: string) {
   }
 }
 
+function getFriendlyErrorMessage(err: unknown): string {
+  if (err instanceof Error) {
+    if (err.message.trim().startsWith('{')) {
+      return "Firestore bazasi bilan ishlashda ruxsat yoki ulanish xatoligi yuz berdi.";
+    }
+    return err.message;
+  }
+  return "Ma'lumotlarni saqlashda xatolik yuz berdi.";
+}
+
 export default function App() {
   const [isDark, setIsDark] = useState(false);
   const [liveClock, setLiveClock] = useState(() => getNowFullTime());
   const [toasts, setToasts] = useState<ToastItem[]>([]);
 
-  const [demoAccounts, setDemoAccounts] = useState<DemoAccountChip[]>([]);
+  const [authReady, setAuthReady] = useState(false);
+  const [firebaseUser, setFirebaseUser] = useState<User | null>(null);
+  const [googleSigningIn, setGoogleSigningIn] = useState(false);
+  const [googleError, setGoogleError] = useState('');
+
+  const [wsInitializing, setWsInitializing] = useState(false);
+  const [wsData, setWsData] = useState<WorkspaceSnapshotData | null>(null);
+
+  const [activeEmployeeId, setActiveEmployeeId] = useState<string | null>(null);
   const [loginLoading, setLoginLoading] = useState(false);
   const [loginError, setLoginError] = useState('');
 
-  const [workspace, setWorkspace] = useState<BootstrapPayload | null>(null);
   const [activeTab, setActiveTab] = useState<TabId>('dashboard');
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
   const [showAboutModal, setShowAboutModal] = useState(false);
@@ -114,18 +133,56 @@ export default function App() {
     []
   );
 
-  const refreshDemoAccounts = useCallback(async () => {
-    try {
-      const accounts = await fetchDemoAccounts();
-      setDemoAccounts(accounts);
-    } catch {
-      // Ignore initial load error if server is still starting
-    }
+  useEffect(() => {
+    void testConnection();
+    const unsubAuth = onAuthStateChanged(auth, (user) => {
+      setFirebaseUser(user);
+      setAuthReady(true);
+      if (!user) {
+        setWsData(null);
+        setActiveEmployeeId(null);
+        setGateOpen(false);
+        setPosCart([]);
+      }
+    });
+    return () => unsubAuth();
   }, []);
 
   useEffect(() => {
-    void refreshDemoAccounts();
-  }, [refreshDemoAccounts]);
+    if (!firebaseUser) return;
+    let active = true;
+    let unsubWs: (() => void) | null = null;
+    setWsInitializing(true);
+
+    void (async () => {
+      try {
+        await ensureWorkspaceInitialized(firebaseUser);
+        if (!active) return;
+        unsubWs = subscribeWorkspaceData(
+          firebaseUser.uid,
+          (snapshot) => {
+            if (!active) return;
+            setWsData(snapshot);
+            setWsInitializing(false);
+          },
+          (err) => {
+            if (!active) return;
+            setWsInitializing(false);
+            showToast(getFriendlyErrorMessage(err), 'error');
+          }
+        );
+      } catch (err) {
+        if (!active) return;
+        setWsInitializing(false);
+        showToast(getFriendlyErrorMessage(err), 'error');
+      }
+    })();
+
+    return () => {
+      active = false;
+      if (unsubWs) unsubWs();
+    };
+  }, [firebaseUser, showToast]);
 
   useEffect(() => {
     const timer = window.setInterval(() => {
@@ -146,65 +203,109 @@ export default function App() {
     });
   };
 
-  const handleApiError = useCallback(
-    (err: unknown) => {
-      if (err instanceof ApiError) {
-        if (err.code === 'FACE_ID_REQUIRED') {
-          setGateMode('CHECK_IN');
-          setGateOpen(true);
-        }
-        showToast(err.message, 'error');
-      } else {
-        showToast("Server bilan bog'lanishda xatolik yuz berdi.", 'error');
-      }
-    },
-    [showToast]
-  );
+  const handleGoogleSignIn = async () => {
+    setGoogleSigningIn(true);
+    setGoogleError('');
+    try {
+      await signInWithPopup(auth, googleProvider);
+    } catch (err) {
+      setGoogleError(
+        err instanceof Error && err.message.includes('popup-closed')
+          ? 'Google oyna yopildi. Iltimos qayta urinib ko‘ring.'
+          : "Google hisob bilan kirishda xatolik yuz berdi."
+      );
+    } finally {
+      setGoogleSigningIn(false);
+    }
+  };
+
+  const handleGoogleSignOut = async () => {
+    await signOut(auth);
+    setActiveEmployeeId(null);
+    setGateOpen(false);
+    setPosCart([]);
+    setLoginError('');
+  };
+
+  const activeUser = useMemo(() => {
+    if (!wsData || !activeEmployeeId) return null;
+    return wsData.employees.find((e) => e.id === activeEmployeeId) ?? null;
+  }, [wsData, activeEmployeeId]);
+
+  const demoAccounts: DemoAccountChip[] = useMemo(() => {
+    if (!wsData) return [];
+    return wsData.employees.map((e) => ({
+      id: e.id,
+      name: e.name,
+      role: e.role,
+      login: e.login,
+      faceStatus: e.faceStatus,
+    }));
+  }, [wsData]);
+
+  const ensureFaceIdPassed = useCallback((): boolean => {
+    if (!activeUser) return false;
+    if (activeUser.role !== 'ADMIN' && activeUser.faceStatus !== 'checked_in') {
+      setGateMode('CHECK_IN');
+      setGateOpen(true);
+      showToast('Avval Face ID orqali ishga kiring!', 'error');
+      return false;
+    }
+    return true;
+  }, [activeUser, showToast]);
 
   const handleLogin = async (login: string, password: string) => {
+    if (!wsData) return;
     setLoginLoading(true);
     setLoginError('');
     try {
-      const data = await loginRequest(login, password);
-      const cfg = ROLE_CONFIG[data.user.role];
-      setWorkspace(data);
+      const cleanLogin = login.trim().toLowerCase();
+      const emp = wsData.employees.find((e) => e.login.toLowerCase() === cleanLogin);
+      if (!emp) {
+        setLoginError('Login yoki parol noto‘g‘ri!');
+        return;
+      }
+      const enteredHash = await hashPinSha256(password);
+      if (!emp.pinHash || emp.pinHash !== enteredHash) {
+        setLoginError('Login yoki parol noto‘g‘ri!');
+        return;
+      }
+
+      const cfg = ROLE_CONFIG[emp.role];
+      setActiveEmployeeId(emp.id);
       setActiveTab(cfg.defaultTab);
 
-      if (data.user.role !== 'ADMIN' && data.user.faceStatus !== 'checked_in') {
+      if (emp.role !== 'ADMIN' && emp.faceStatus !== 'checked_in') {
         setGateMode('CHECK_IN');
         setGateOpen(true);
       } else {
         setGateOpen(false);
-        showToast(`Xush kelibsiz, ${data.user.name}! (${cfg.label})`, 'info');
+        showToast(`Xush kelibsiz, ${emp.name}! (${cfg.label})`, 'info');
       }
     } catch (err) {
-      if (err instanceof ApiError) {
-        setLoginError(err.message);
-      } else {
-        setLoginError("Tizimga kirishda xatolik yuz berdi.");
-      }
+      setLoginError(getFriendlyErrorMessage(err));
     } finally {
       setLoginLoading(false);
     }
   };
 
   const handleLogout = async () => {
-    await logoutRequest();
     setGateOpen(false);
-    setWorkspace(null);
+    setActiveEmployeeId(null);
     setPosCart([]);
     setMobileSidebarOpen(false);
     setLoginError('');
-    await refreshDemoAccounts();
   };
 
   const handleResetDemo = async () => {
+    if (!firebaseUser) return;
     try {
-      const accounts = await resetDemoRequest();
-      setDemoAccounts(accounts);
+      await resetWorkspaceToZeroFs(firebaseUser.uid);
+      setActiveEmployeeId(null);
+      setPosCart([]);
       showToast("Barcha ma'lumotlar 0 holatiga qaytarildi!", 'info');
     } catch (err) {
-      handleApiError(err);
+      showToast(getFriendlyErrorMessage(err), 'error');
     }
   };
 
@@ -212,21 +313,22 @@ export default function App() {
     mode: 'CHECK_IN' | 'CHECK_OUT',
     sourceLabel: string
   ) => {
+    if (!firebaseUser || !activeUser) return;
     try {
-      const updated = await verifyFaceIdRequest(mode, sourceLabel);
-      setWorkspace(updated);
-      const cfg = ROLE_CONFIG[updated.user.role];
+      await verifyEmployeeFaceIdFs(firebaseUser.uid, activeUser, mode, sourceLabel);
+      const cfg = ROLE_CONFIG[activeUser.role];
+      const nowFull = getNowFullTime();
 
       if (mode === 'CHECK_IN') {
         window.setTimeout(() => {
           setGateOpen(false);
           setActiveTab(cfg.defaultTab);
-          showToast(`Face ID tasdiqlandi! Ishga kirish: ${updated.user.checkIn}`, 'success');
+          showToast(`Face ID tasdiqlandi! Ishga kirish: ${nowFull}`, 'success');
         }, 700);
       } else {
         window.setTimeout(() => {
           showToast(
-            `${updated.user.name} ishdan chiqdi (${updated.user.checkOut}). Panel qulflandi!`,
+            `${activeUser.name} ishdan chiqdi (${nowFull}). Panel qulflandi!`,
             'warning'
           );
           setGateMode('CHECK_IN');
@@ -234,20 +336,19 @@ export default function App() {
         }, 800);
       }
     } catch (err) {
-      handleApiError(err);
+      showToast(getFriendlyErrorMessage(err), 'error');
     }
   };
 
   const handleSwitchTab = (tabId: TabId) => {
-    if (!workspace) return;
-    const user = workspace.user;
-    if (user.role !== 'ADMIN' && user.faceStatus !== 'checked_in') {
+    if (!activeUser) return;
+    if (activeUser.role !== 'ADMIN' && activeUser.faceStatus !== 'checked_in') {
       setGateMode('CHECK_IN');
       setGateOpen(true);
       return;
     }
-    const allowed = ROLE_CONFIG[user.role].menus.map((m) => m.id);
-    setActiveTab(allowed.includes(tabId) ? tabId : ROLE_CONFIG[user.role].defaultTab);
+    const allowed = ROLE_CONFIG[activeUser.role].menus.map((m) => m.id);
+    setActiveTab(allowed.includes(tabId) ? tabId : ROLE_CONFIG[activeUser.role].defaultTab);
     setMobileSidebarOpen(false);
   };
 
@@ -268,9 +369,9 @@ export default function App() {
     });
   };
 
-  const handleUpdateCartQty = (productId: number, delta: number) => {
-    if (!workspace) return;
-    const product = workspace.products.find((p) => p.id === productId);
+  const handleUpdateCartQty = (productId: string, delta: number) => {
+    if (!wsData) return;
+    const product = wsData.products.find((p) => p.id === productId);
     if (!product) return;
 
     setPosCart((prev) =>
@@ -292,18 +393,34 @@ export default function App() {
   };
 
   const handlePosCheckout = async (
-    items: { productId: number; qty: number }[],
+    items: { productId: string; qty: number }[],
     discountPct: number,
     paymentMethod: PaymentMethod
   ): Promise<ReceiptData | null> => {
+    if (!firebaseUser || !wsData || !activeUser || !ensureFaceIdPassed()) return null;
     try {
-      const res = await checkoutPosRequest(items, discountPct, paymentMethod);
-      setWorkspace(res.data);
+      const cartItems: CartItem[] = items
+        .map((it) => {
+          const prod = wsData.products.find((p) => p.id === it.productId);
+          return prod
+            ? { productId: prod.id, name: prod.name, price: prod.price, qty: it.qty }
+            : null;
+        })
+        .filter((x): x is CartItem => x !== null);
+
+      const receipt = await checkoutPosSaleFs(
+        firebaseUser.uid,
+        activeUser,
+        wsData.products,
+        cartItems,
+        discountPct,
+        paymentMethod
+      );
       setPosCart([]);
-      showToast(`Savdo yakunlandi! +${formatMoney(res.receipt.total)}`);
-      return res.receipt;
+      showToast(`Savdo yakunlandi! +${formatMoney(receipt.total)}`);
+      return receipt;
     } catch (err) {
-      handleApiError(err);
+      showToast(getFriendlyErrorMessage(err), 'error');
       return null;
     }
   };
@@ -311,67 +428,73 @@ export default function App() {
   const handleCreateKitchenDish = async (payload: {
     name: string;
     price: number;
-    ingredientId: number | null;
+    ingredientId: string | null;
     ingredientUse: number;
   }) => {
+    if (!firebaseUser || !ensureFaceIdPassed()) return;
     try {
-      const data = await createKitchenDishRequest(payload);
-      setWorkspace(data);
+      await createKitchenDishFs(firebaseUser.uid, payload);
       showToast(`"${payload.name}" oshxona menyusiga qo'shildi!`);
     } catch (err) {
-      handleApiError(err);
+      showToast(getFriendlyErrorMessage(err), 'error');
     }
   };
 
   const handleCreateKitchenOrder = async (dishId: string, tableName: string) => {
+    if (!firebaseUser || !wsData || !ensureFaceIdPassed()) return;
+    const dish = wsData.kitchenDishes.find((d) => d.id === dishId);
+    if (!dish) return;
     try {
-      const data = await createKitchenOrderRequest(dishId, tableName);
-      setWorkspace(data);
+      await createKitchenOrderFs(firebaseUser.uid, dish, tableName);
       showToast(`Buyurtma qabul qilindi (${tableName})`, 'info');
     } catch (err) {
-      handleApiError(err);
+      showToast(getFriendlyErrorMessage(err), 'error');
     }
   };
 
   const handleAdvanceKitchenOrder = async (
-    orderId: number,
+    orderId: string,
     nextStatus: Extract<KitchenOrderStatus, 'COOKING' | 'READY'>
   ) => {
+    if (!firebaseUser || !wsData || !ensureFaceIdPassed()) return;
+    const order = wsData.kitchenOrders.find((o) => o.id === orderId);
+    if (!order) return;
     try {
-      const data = await updateKitchenOrderStatusRequest(orderId, nextStatus);
-      setWorkspace(data);
+      await advanceKitchenOrderStatusFs(firebaseUser.uid, order, nextStatus, wsData.products);
       if (nextStatus === 'READY') {
         showToast("Taom tayyor! Masalliq oshxona omboridan yechildi.");
       } else {
         showToast('Taom tayyorlash boshlandi.', 'info');
       }
     } catch (err) {
-      handleApiError(err);
+      showToast(getFriendlyErrorMessage(err), 'error');
     }
   };
 
   const handleTransferStock = async (
-    productId: number,
+    productId: string,
     destination: 'STORE' | 'KITCHEN',
     qty: number
   ) => {
+    if (!firebaseUser || !wsData || !activeUser || !ensureFaceIdPassed()) return;
+    const product = wsData.products.find((p) => p.id === productId);
+    if (!product) return;
     try {
-      const data = await transferWarehouseStockRequest(productId, destination, qty);
-      setWorkspace(data);
+      await transferWarehouseStockFs(firebaseUser.uid, activeUser, product, destination, qty);
       const label = destination === 'STORE' ? 'Magazinga' : 'Oshxonaga';
       showToast(`Tovar (${qty} birlik) ${label} o'tkazildi!`);
     } catch (err) {
-      handleApiError(err);
+      showToast(getFriendlyErrorMessage(err), 'error');
     }
   };
 
   const handleAddProduct = async (name: string, price: number, warehouseQty: number) => {
+    if (!firebaseUser || !ensureFaceIdPassed()) return;
     try {
-      const data = await addProductRequest(name, price, warehouseQty);
-      setWorkspace(data);
+      await addWarehouseProductFs(firebaseUser.uid, name, price, warehouseQty);
       showToast(`"${name}" skladga qo'shildi!`);
     } catch (err) {
-      handleApiError(err);
+      showToast(getFriendlyErrorMessage(err), 'error');
     }
   };
 
@@ -382,31 +505,60 @@ export default function App() {
     login: string;
     password: string;
   }) => {
+    if (!firebaseUser || !wsData || !ensureFaceIdPassed()) return;
     try {
-      const data = await addEmployeeRequest(payload);
-      setWorkspace(data);
+      await addWorkspaceEmployeeFs(firebaseUser.uid, payload, wsData.employees);
       showToast(`"${payload.name}" qo'shildi! Login: "${payload.login}"`);
     } catch (err) {
-      handleApiError(err);
+      showToast(getFriendlyErrorMessage(err), 'error');
     }
   };
 
   const handleRecordExpense = async (payload: {
     type: 'ADVANCE' | 'STORE_EXPENSE';
-    employeeId?: number;
+    employeeId?: string;
     amount: number;
     note: string;
   }) => {
+    if (!firebaseUser || !wsData || !ensureFaceIdPassed()) return;
     try {
-      const data = await addExpenseRequest(payload);
-      setWorkspace(data);
+      await recordExpenseOrAdvanceFs(firebaseUser.uid, payload, wsData.employees);
       showToast(`Moliya operatsiyasi saqlandi: -${formatMoney(payload.amount)}`);
     } catch (err) {
-      handleApiError(err);
+      showToast(getFriendlyErrorMessage(err), 'error');
     }
   };
 
-  if (!workspace) {
+  if (!authReady || (firebaseUser && wsInitializing && !wsData)) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-slate-950 text-white p-6">
+        <div className="flex flex-col items-center gap-3 text-center">
+          <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-indigo-600 to-emerald-600 flex items-center justify-center animate-pulse">
+            <Layers className="w-6 h-6" />
+          </div>
+          <p className="text-sm font-bold">SmartBiznes ERP yuklanmoqda...</p>
+          <p className="text-xs text-slate-400">Bulutli baza bilan aloqa o&apos;rnatilmoqda</p>
+        </div>
+      </div>
+    );
+  }
+
+  if (!firebaseUser) {
+    return (
+      <>
+        <ToastContainer toasts={toasts} />
+        <GoogleAuthGate
+          isDark={isDark}
+          isSigningIn={googleSigningIn}
+          errorMessage={googleError}
+          onToggleTheme={toggleTheme}
+          onSignIn={handleGoogleSignIn}
+        />
+      </>
+    );
+  }
+
+  if (!wsData || !activeUser) {
     return (
       <>
         <ToastContainer toasts={toasts} />
@@ -415,18 +567,27 @@ export default function App() {
           isDark={isDark}
           isLoading={loginLoading}
           errorMessage={loginError}
+          googleEmail={firebaseUser.email}
           onToggleTheme={toggleTheme}
           onLogin={handleLogin}
           onResetDemo={handleResetDemo}
+          onGoogleSignOut={handleGoogleSignOut}
           onInfoToast={(msg) => showToast(msg, 'info')}
         />
       </>
     );
   }
 
-  const { user, financialSummary, employees, products, kitchenDishes, kitchenOrders, transferHistory, activityLogs } =
-    workspace;
-  const roleCfg = ROLE_CONFIG[user.role];
+  const {
+    financialSummary,
+    employees,
+    products,
+    kitchenDishes,
+    kitchenOrders,
+    transferHistory,
+    activityLogs,
+  } = wsData;
+  const roleCfg = ROLE_CONFIG[activeUser.role];
 
   const storeSalesTotal =
     financialSummary.storeSalesCash +
@@ -444,7 +605,7 @@ export default function App() {
 
       {gateOpen && (
         <FaceIdLockGate
-          user={user}
+          user={activeUser}
           mode={gateMode}
           onVerified={handleFaceIdVerified}
           onLogout={handleLogout}
@@ -492,7 +653,8 @@ export default function App() {
 
               <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
                 Ushbu tizim Magazin (POS), Oshxona (KDS), Omborxona, Buxgalteriya, Xodimlar boshqaruvi
-                va majburiy Face ID nazorati uchun ishlab chiqilgan.
+                va majburiy Face ID nazorati uchun ishlab chiqilgan. Ma&apos;lumotlar bulutli bazada
+                doimiy saqlanadi.
               </p>
             </div>
 
@@ -514,14 +676,14 @@ export default function App() {
               ERP
             </div>
             <div className="min-w-0">
-              <h1 className="font-bold text-sm leading-tight truncate">{user.name}</h1>
+              <h1 className="font-bold text-sm leading-tight truncate">{activeUser.name}</h1>
               <p className="text-[11px] font-semibold text-emerald-600 dark:text-emerald-400 truncate">
                 {roleCfg.label} · Face ID tasdiqlangan
               </p>
             </div>
           </div>
           <div className="flex items-center gap-2 shrink-0">
-            {user.role !== 'ADMIN' && (
+            {activeUser.role !== 'ADMIN' && (
               <button
                 type="button"
                 onClick={() => {
@@ -585,10 +747,10 @@ export default function App() {
                 </span>
               </div>
               <p className="font-extrabold text-sm text-slate-900 dark:text-white truncate">
-                {user.name}
+                {activeUser.name}
               </p>
               <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 font-mono tabular-nums">
-                Ishga kirdi: {user.checkIn}
+                Ishga kirdi: {activeUser.checkIn}
               </p>
             </div>
 
@@ -598,7 +760,7 @@ export default function App() {
             <nav className="px-4 py-2 space-y-1.5">
               {roleCfg.menus.map((item) => {
                 const isActive = activeTab === item.id;
-                const badgeCount = item.badgeFn ? item.badgeFn(workspace) : 0;
+                const badgeCount = item.badgeFn ? item.badgeFn(wsData) : 0;
                 return (
                   <button
                     key={item.id}
@@ -627,7 +789,7 @@ export default function App() {
 
           <div className="p-4 border-t border-slate-200 dark:border-slate-800 space-y-2.5">
             <div className="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/70 dark:border-slate-700/70">
-              {user.role === 'ADMIN' && (
+              {activeUser.role === 'ADMIN' && (
                 <>
                   <span className="text-[11px] font-bold text-slate-500 dark:text-slate-400 block">
                     Kassadagi Sof Pul
@@ -637,7 +799,7 @@ export default function App() {
                   </span>
                 </>
               )}
-              {user.role === 'CASHIER' && (
+              {activeUser.role === 'CASHIER' && (
                 <>
                   <span className="text-[11px] font-bold text-slate-500 dark:text-slate-400 block">
                     Bugungi Magazin Kassasi
@@ -647,7 +809,7 @@ export default function App() {
                   </span>
                 </>
               )}
-              {user.role === 'WAREHOUSE' && (
+              {activeUser.role === 'WAREHOUSE' && (
                 <>
                   <span className="text-[11px] font-bold text-slate-500 dark:text-slate-400 block">
                     Skladdagi Umumiy Qoldiq
@@ -657,7 +819,7 @@ export default function App() {
                   </span>
                 </>
               )}
-              {user.role === 'CHEF' && (
+              {activeUser.role === 'CHEF' && (
                 <>
                   <span className="text-[11px] font-bold text-slate-500 dark:text-slate-400 block">
                     Oshxonadagi Faol Buyurtma
@@ -669,7 +831,7 @@ export default function App() {
               )}
             </div>
 
-            {user.role !== 'ADMIN' && (
+            {activeUser.role !== 'ADMIN' && (
               <button
                 type="button"
                 onClick={() => {
@@ -725,7 +887,7 @@ export default function App() {
                 <Clock className="w-4 h-4 text-emerald-600" />
                 <span>{liveClock}</span>
               </div>
-              {user.role !== 'ADMIN' && (
+              {activeUser.role !== 'ADMIN' && (
                 <button
                   type="button"
                   onClick={() => {
@@ -749,7 +911,7 @@ export default function App() {
             </div>
           </div>
 
-          {activeTab === 'dashboard' && user.role === 'ADMIN' && (
+          {activeTab === 'dashboard' && activeUser.role === 'ADMIN' && (
             <DashboardTab
               financialSummary={financialSummary}
               products={products}
@@ -758,7 +920,7 @@ export default function App() {
             />
           )}
 
-          {activeTab === 'pos' && (user.role === 'ADMIN' || user.role === 'CASHIER') && (
+          {activeTab === 'pos' && (activeUser.role === 'ADMIN' || activeUser.role === 'CASHIER') && (
             <PosTab
               products={products}
               cart={posCart}
@@ -769,11 +931,11 @@ export default function App() {
             />
           )}
 
-          {activeTab === 'store-report' && user.role === 'CASHIER' && (
+          {activeTab === 'store-report' && activeUser.role === 'CASHIER' && (
             <StoreReportTab financialSummary={financialSummary} products={products} />
           )}
 
-          {activeTab === 'kitchen' && (user.role === 'ADMIN' || user.role === 'CHEF') && (
+          {activeTab === 'kitchen' && (activeUser.role === 'ADMIN' || activeUser.role === 'CHEF') && (
             <KitchenTab
               dishes={kitchenDishes}
               orders={kitchenOrders}
@@ -784,22 +946,23 @@ export default function App() {
             />
           )}
 
-          {activeTab === 'kitchen-stock' && user.role === 'CHEF' && (
+          {activeTab === 'kitchen-stock' && activeUser.role === 'CHEF' && (
             <KitchenStockTab products={products} />
           )}
 
-          {activeTab === 'warehouse' && (user.role === 'ADMIN' || user.role === 'WAREHOUSE') && (
-            <WarehouseTab
-              products={products}
-              transferHistory={transferHistory}
-              onTransfer={handleTransferStock}
-              onAddProduct={handleAddProduct}
-            />
-          )}
+          {activeTab === 'warehouse' &&
+            (activeUser.role === 'ADMIN' || activeUser.role === 'WAREHOUSE') && (
+              <WarehouseTab
+                products={products}
+                transferHistory={transferHistory}
+                onTransfer={handleTransferStock}
+                onAddProduct={handleAddProduct}
+              />
+            )}
 
           {activeTab === 'faceid' && (
             <FaceIdJournalTab
-              currentUser={user}
+              currentUser={activeUser}
               employees={employees}
               onOpenCheckoutGate={() => {
                 setGateMode('CHECK_OUT');
@@ -808,7 +971,7 @@ export default function App() {
             />
           )}
 
-          {activeTab === 'accounting' && user.role === 'ADMIN' && (
+          {activeTab === 'accounting' && activeUser.role === 'ADMIN' && (
             <AccountingTab
               financialSummary={financialSummary}
               employees={employees}
@@ -816,7 +979,7 @@ export default function App() {
             />
           )}
 
-          {activeTab === 'employees' && user.role === 'ADMIN' && (
+          {activeTab === 'employees' && activeUser.role === 'ADMIN' && (
             <EmployeesTab employees={employees} onAddEmployee={handleAddEmployee} />
           )}
         </main>

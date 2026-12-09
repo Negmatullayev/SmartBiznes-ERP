@@ -1,0 +1,354 @@
+{
+  "entities": {
+    "UserPrivateProfile": {
+      "title": "UserPrivateProfile",
+      "description": "Isolated private user profile storing PII such as email and display name.",
+      "type": "object",
+      "properties": {
+        "ownerUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "email": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 160
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerUid", "displayName", "email", "createdAt"]
+    },
+    "Workspace": {
+      "title": "Workspace",
+      "description": "Root business workspace holding financial totals for Store POS, Kitchen KDS, and Expenses.",
+      "type": "object",
+      "properties": {
+        "ownerUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "storeSalesCash": { "type": "number" },
+        "storeSalesCard": { "type": "number" },
+        "storeSalesNasiya": { "type": "number" },
+        "kitchenSalesTotal": { "type": "number" },
+        "storeExpensesTotal": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerUid",
+        "name",
+        "storeSalesCash",
+        "storeSalesCard",
+        "storeSalesNasiya",
+        "kitchenSalesTotal",
+        "storeExpensesTotal",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Employee": {
+      "title": "Employee",
+      "description": "Staff account with role, hashed shift PIN, payroll counters, and Face ID attendance state.",
+      "type": "object",
+      "properties": {
+        "ownerUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "role": {
+          "type": "string",
+          "enum": ["ADMIN", "CASHIER", "WAREHOUSE", "CHEF"]
+        },
+        "login": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_.\\-]+$"
+        },
+        "pinHash": {
+          "type": "string",
+          "minLength": 64,
+          "maxLength": 128,
+          "pattern": "^[a-f0-9]+$"
+        },
+        "salary": { "type": "number" },
+        "workedDays": { "type": "number" },
+        "absentDays": { "type": "number" },
+        "advance": { "type": "number" },
+        "faceStatus": {
+          "type": "string",
+          "enum": ["not_checked_in", "checked_in", "checked_out"]
+        },
+        "checkIn": { "type": "string", "maxLength": 32 },
+        "checkOut": { "type": "string", "maxLength": 32 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerUid",
+        "name",
+        "role",
+        "login",
+        "pinHash",
+        "salary",
+        "workedDays",
+        "absentDays",
+        "advance",
+        "faceStatus",
+        "checkIn",
+        "checkOut",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Product": {
+      "title": "Product",
+      "description": "Inventory item tracked across Warehouse, Store, and Kitchen locations.",
+      "type": "object",
+      "properties": {
+        "ownerUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "barcode": { "type": "string", "minLength": 1, "maxLength": 32 },
+        "price": { "type": "number" },
+        "warehouseQty": { "type": "number" },
+        "storeQty": { "type": "number" },
+        "kitchenQty": { "type": "number" },
+        "soldQty": { "type": "number" },
+        "unit": { "type": "string", "minLength": 1, "maxLength": 24 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerUid",
+        "name",
+        "barcode",
+        "price",
+        "warehouseQty",
+        "storeQty",
+        "kitchenQty",
+        "soldQty",
+        "unit",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "KitchenDish": {
+      "title": "KitchenDish",
+      "description": "Kitchen menu dish optionally linked to an inventory ingredient.",
+      "type": "object",
+      "properties": {
+        "ownerUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "price": { "type": "number" },
+        "ingredientId": { "type": "string", "maxLength": 128 },
+        "ingredientUse": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerUid", "name", "price", "ingredientId", "ingredientUse", "createdAt"]
+    },
+    "KitchenOrder": {
+      "title": "KitchenOrder",
+      "description": "Kitchen Display System order moving from PENDING to COOKING to READY.",
+      "type": "object",
+      "properties": {
+        "ownerUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "orderNumber": { "type": "number" },
+        "table": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "dishName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "qty": { "type": "number" },
+        "total": { "type": "number" },
+        "status": { "type": "string", "enum": ["PENDING", "COOKING", "READY"] },
+        "time": { "type": "string", "maxLength": 16 },
+        "ingredientId": { "type": "string", "maxLength": 128 },
+        "ingredientUse": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerUid",
+        "orderNumber",
+        "table",
+        "dishName",
+        "qty",
+        "total",
+        "status",
+        "time",
+        "ingredientId",
+        "ingredientUse",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "TransferRecord": {
+      "title": "TransferRecord",
+      "description": "Audit record for transferring stock from Warehouse to Store or Kitchen.",
+      "type": "object",
+      "properties": {
+        "ownerUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "time": { "type": "string", "maxLength": 16 },
+        "product": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "qty": { "type": "number" },
+        "to": { "type": "string", "enum": ["Magazin", "Oshxona"] },
+        "by": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerUid", "time", "product", "qty", "to", "by", "createdAt"]
+    },
+    "Receipt": {
+      "title": "Receipt",
+      "description": "POS checkout receipt summary.",
+      "type": "object",
+      "properties": {
+        "ownerUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "receiptNumber": { "type": "string", "minLength": 1, "maxLength": 32 },
+        "cashierName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "paymentMethod": { "type": "string", "enum": ["Naqd", "Karta", "Nasiya"] },
+        "discountPct": { "type": "number" },
+        "total": { "type": "number" },
+        "itemCount": { "type": "number" },
+        "summaryText": { "type": "string", "maxLength": 1000 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerUid",
+        "receiptNumber",
+        "cashierName",
+        "paymentMethod",
+        "discountPct",
+        "total",
+        "itemCount",
+        "summaryText",
+        "createdAt"
+      ]
+    },
+    "Expense": {
+      "title": "Expense",
+      "description": "Store expense or employee advance ledger entry.",
+      "type": "object",
+      "properties": {
+        "ownerUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "type": { "type": "string", "enum": ["ADVANCE", "STORE_EXPENSE"] },
+        "employeeId": { "type": "string", "maxLength": 128 },
+        "amount": { "type": "number" },
+        "note": { "type": "string", "minLength": 1, "maxLength": 240 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerUid", "type", "employeeId", "amount", "note", "createdAt"]
+    },
+    "ActivityLog": {
+      "title": "ActivityLog",
+      "description": "Recent business event entry for the dashboard feed.",
+      "type": "object",
+      "properties": {
+        "ownerUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "time": { "type": "string", "maxLength": 16 },
+        "text": { "type": "string", "minLength": 1, "maxLength": 300 },
+        "badge": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerUid", "time", "text", "badge", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/private/info": {
+      "schema": { "$ref": "#/entities/UserPrivateProfile" },
+      "description": "Private user profile containing Google Auth email and display name."
+    },
+    "/workspaces/{workspaceId}": {
+      "schema": { "$ref": "#/entities/Workspace" },
+      "description": "Owner-scoped ERP workspace financial summary."
+    },
+    "/workspaces/{workspaceId}/employees/{employeeId}": {
+      "schema": { "$ref": "#/entities/Employee" },
+      "description": "Employees, roles, shift PIN hashes, payroll, and Face ID attendance."
+    },
+    "/workspaces/{workspaceId}/products/{productId}": {
+      "schema": { "$ref": "#/entities/Product" },
+      "description": "Products tracked across Warehouse, Store, and Kitchen."
+    },
+    "/workspaces/{workspaceId}/kitchenDishes/{dishId}": {
+      "schema": { "$ref": "#/entities/KitchenDish" },
+      "description": "Kitchen menu items."
+    },
+    "/workspaces/{workspaceId}/kitchenOrders/{orderId}": {
+      "schema": { "$ref": "#/entities/KitchenOrder" },
+      "description": "Kitchen KDS orders."
+    },
+    "/workspaces/{workspaceId}/transfers/{transferId}": {
+      "schema": { "$ref": "#/entities/TransferRecord" },
+      "description": "Warehouse transfer logs."
+    },
+    "/workspaces/{workspaceId}/receipts/{receiptId}": {
+      "schema": { "$ref": "#/entities/Receipt" },
+      "description": "POS checkout receipts."
+    },
+    "/workspaces/{workspaceId}/expenses/{expenseId}": {
+      "schema": { "$ref": "#/entities/Expense" },
+      "description": "Employee advances and operational expenses."
+    },
+    "/workspaces/{workspaceId}/activityLogs/{logId}": {
+      "schema": { "$ref": "#/entities/ActivityLog" },
+      "description": "Workspace activity log entries."
+    }
+  }
+}

@@ -10,12 +10,12 @@ interface KitchenTabProps {
   onCreateDish: (payload: {
     name: string;
     price: number;
-    ingredientId: number | null;
+    ingredientId: string | null;
     ingredientUse: number;
   }) => Promise<void>;
   onCreateOrder: (dishId: string, tableName: string) => Promise<void>;
   onAdvanceOrder: (
-    orderId: number,
+    orderId: string,
     nextStatus: Extract<KitchenOrderStatus, 'COOKING' | 'READY'>
   ) => Promise<void>;
 }
@@ -31,7 +31,7 @@ export function KitchenTab({
   onAdvanceOrder,
 }: KitchenTabProps) {
   const [selectedTable, setSelectedTable] = useState(TABLES[0]);
-  const [busyId, setBusyId] = useState<string | number | null>(null);
+  const [busyId, setBusyId] = useState<string | null>(null);
 
   const [showDishModal, setShowDishModal] = useState(false);
   const [dishName, setDishName] = useState('');
@@ -54,7 +54,7 @@ export function KitchenTab({
   };
 
   const handleAdvance = async (
-    orderId: number,
+    orderId: string,
     nextStatus: Extract<KitchenOrderStatus, 'COOKING' | 'READY'>
   ) => {
     setBusyId(orderId);
@@ -73,7 +73,7 @@ export function KitchenTab({
       await onCreateDish({
         name: dishName.trim(),
         price: dishPrice,
-        ingredientId: ingredientId ? Number(ingredientId) : null,
+        ingredientId: ingredientId || null,
         ingredientUse: ingredientId ? ingredientUse : 0,
       });
       setDishName('');
@@ -101,7 +101,7 @@ export function KitchenTab({
           {order.table}
         </span>
         <span className="text-xs font-mono text-slate-400 tabular-nums">
-          #{order.id} · {order.time}
+          #{order.orderNumber} · {order.time}
         </span>
       </div>
       <div>

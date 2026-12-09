@@ -7,10 +7,10 @@ interface PosTabProps {
   products: Product[];
   cart: CartItem[];
   onAddToCart: (product: Product) => void;
-  onUpdateQty: (productId: number, delta: number) => void;
+  onUpdateQty: (productId: string, delta: number) => void;
   onClearCart: () => void;
   onCheckout: (
-    items: { productId: number; qty: number }[],
+    items: { productId: string; qty: number }[],
     discountPct: number,
     paymentMethod: PaymentMethod
   ) => Promise<ReceiptData | null>;

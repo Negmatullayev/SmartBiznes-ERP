@@ -1,0 +1,6 @@
+{
+  "name": "SmartBiznes ERP & POS",
+  "description": "Magazin, Oshxona (KDS), Omborxona, Buxgalteriya va majburiy Face ID hamda rolga asoslangan (RBAC) biznes boshqaruv tizimi.",
+  "requestFramePermissions": ["camera"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

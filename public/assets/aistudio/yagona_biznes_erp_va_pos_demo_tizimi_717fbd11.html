@@ -1,0 +1,2255 @@
+<!DOCTYPE html>
+<html lang="uz" class="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SmartBiznes ERP & POS — Majburiy Face ID va RBAC Tizimi</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: { sans: ['Inter', 'sans-serif'] }
+        }
+      }
+    };
+  </script>
+  <style>
+    @keyframes scanline {
+      0% { top: 12%; opacity: 0.25; }
+      50% { top: 84%; opacity: 1; }
+      100% { top: 12%; opacity: 0.25; }
+    }
+    .animate-scan {
+      animation: scanline 2.2s ease-in-out infinite;
+    }
+    @keyframes pulseRing {
+      0% { transform: scale(0.96); opacity: 0.7; }
+      50% { transform: scale(1.02); opacity: 1; }
+      100% { transform: scale(0.96); opacity: 0.7; }
+    }
+    .animate-pulse-ring {
+      animation: pulseRing 2s ease-in-out infinite;
+    }
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: rgba(148, 163, 184, 0.4); border-radius: 9999px; }
+    ::-webkit-scrollbar-thumb:hover { background: rgba(148, 163, 184, 0.7); }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 antialiased transition-colors duration-200">
+
+  <!-- TOAST NOTIFICATION CONTAINER -->
+  <div id="toast-container" class="fixed bottom-4 right-4 z-[70] flex flex-col gap-2 max-w-sm w-full pointer-events-none"></div>
+
+  <!-- ===================================================================== -->
+  <!-- 1. LOGIN + PAROL AUTHENTICATION SCREEN                                -->
+  <!-- ===================================================================== -->
+  <div id="login-screen" class="min-h-screen flex items-center justify-center p-4 bg-gradient-to-br from-slate-950 via-slate-900 to-indigo-950 text-white">
+    <div class="max-w-4xl w-full grid grid-cols-1 lg:grid-cols-12 bg-slate-900/95 rounded-3xl shadow-2xl border border-slate-800 overflow-hidden">
+      
+      <!-- Left: Login & Password Form -->
+      <div class="lg:col-span-6 p-6 sm:p-10 flex flex-col justify-between bg-white dark:bg-slate-900 text-slate-900 dark:text-white">
+        <div>
+          <div class="flex items-center justify-between mb-8">
+            <div class="flex items-center gap-3">
+              <div class="w-11 h-11 rounded-2xl bg-gradient-to-br from-indigo-600 to-emerald-600 text-white flex items-center justify-center shadow-lg">
+                <i data-lucide="layers" class="w-6 h-6"></i>
+              </div>
+              <div>
+                <h1 class="font-extrabold text-lg tracking-tight">SmartBiznes ERP</h1>
+                <span class="text-xs font-semibold text-slate-500 dark:text-slate-400">Magazin • Oshxona • Ombor • Face ID</span>
+              </div>
+            </div>
+            <button onclick="toggleTheme()" title="Mavzu" class="p-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 transition">
+              <i data-lucide="moon" class="w-4 h-4 dark:hidden"></i>
+              <i data-lucide="sun" class="w-4 h-4 hidden dark:block text-amber-400"></i>
+            </button>
+          </div>
+
+          <h2 class="text-2xl font-extrabold mb-1">Tizimga Kirish</h2>
+          <p class="text-xs text-slate-500 dark:text-slate-400 mb-6">
+            Shaxsiy <strong>Login</strong> va <strong>Parol</strong>ingizni kiriting. Ishchilar kirgandan so'ng <strong>Face ID</strong> tasdig'idan o'tishi shart.
+          </p>
+
+          <form onsubmit="handleLoginSubmit(event)" class="space-y-4">
+            <div>
+              <label class="text-xs font-bold text-slate-600 dark:text-slate-400 block mb-1.5">Login</label>
+              <div class="relative">
+                <i data-lucide="user" class="w-4 h-4 absolute left-3.5 top-3.5 text-slate-400"></i>
+                <input id="login-username" type="text" required autocomplete="off" placeholder="Masalan: kassir" class="w-full pl-10 pr-4 py-3 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+              </div>
+            </div>
+
+            <div>
+              <label class="text-xs font-bold text-slate-600 dark:text-slate-400 block mb-1.5">Parol</label>
+              <div class="relative">
+                <i data-lucide="lock" class="w-4 h-4 absolute left-3.5 top-3.5 text-slate-400"></i>
+                <input id="login-password" type="password" required placeholder="••••" class="w-full pl-10 pr-4 py-3 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+              </div>
+            </div>
+
+            <div id="login-error" class="hidden p-3 rounded-xl bg-rose-50 dark:bg-rose-950/60 border border-rose-200 dark:border-rose-800 text-xs font-bold text-rose-600 dark:text-rose-400">
+              Login yoki parol noto'g'ri! Qaytadan tekshiring.
+            </div>
+
+            <button type="submit" class="w-full py-3.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-sm shadow-lg shadow-indigo-600/25 transition flex items-center justify-center gap-2">
+              <i data-lucide="log-in" class="w-4 h-4"></i>
+              <span>Tizimga Kirish</span>
+            </button>
+          </form>
+        </div>
+
+        <div class="mt-6 pt-4 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-[11px] text-slate-400">
+          <span>RBAC + Majburiy Face ID Himoya</span>
+          <button onclick="resetDemoData()" class="text-indigo-600 dark:text-indigo-400 font-bold hover:underline">Demo ma'lumotlarni tiklash</button>
+        </div>
+      </div>
+
+      <!-- Right: Clickable Credential Chips (Auto-fill Login & Password) -->
+      <div class="lg:col-span-6 bg-slate-900/90 text-white p-6 sm:p-10 flex flex-col justify-between border-t lg:border-t-0 lg:border-l border-slate-800">
+        <div>
+          <span class="px-3 py-1 rounded-full text-[11px] font-bold uppercase tracking-wider bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
+            Xodimlar Login & Parollari
+          </span>
+          <h3 class="text-xl font-extrabold mt-4 mb-1">Tayyor Hisoblar (Sinov Uchun)</h3>
+          <p class="text-xs text-slate-400 mb-5">
+            Istalgan kartani bosing — login va parol avtomatik to'ldiriladi, so'ng <strong>"Tizimga Kirish"</strong> tugmasini bosing:
+          </p>
+
+          <div id="credential-chips-list" class="space-y-2.5 max-h-80 overflow-y-auto pr-1">
+            <!-- Rendered dynamically from state.employees -->
+          </div>
+        </div>
+
+        <div class="mt-6 p-4 rounded-2xl bg-slate-800/80 border border-slate-700/80 text-xs text-slate-300 space-y-1.5">
+          <p class="font-bold text-amber-400 flex items-center gap-1.5">
+            <i data-lucide="scan-face" class="w-4 h-4"></i> Qanday Ishlaydi?
+          </p>
+          <p class="text-slate-400 leading-relaxed">
+            Ishchi login-parol bilan kirishi bilan <strong>Face ID Qulfi</strong> chiqadi. Kamera yuzni ko'rmaguncha hech narsa ishlamaydi. 1 marta Face ID o'tgach, ishchi paneli to'liq ochiladi!
+          </p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- 2. MANDATORY FACE ID LOCK GATE ("FACE ID O'TMAGUNCHA HECH NIMA ISHLAMAYDI") -->
+  <!-- ===================================================================== -->
+  <div id="faceid-lock-gate" class="fixed inset-0 z-[60] bg-slate-950/90 backdrop-blur-xl hidden items-center justify-center p-4 overflow-y-auto">
+    <div class="max-w-lg w-full bg-slate-900 text-white rounded-3xl border border-slate-800 shadow-2xl p-6 sm:p-8 relative overflow-hidden">
+      
+      <!-- Top Lock Header -->
+      <div class="flex items-center justify-between mb-5">
+        <div class="flex items-center gap-2.5">
+          <div id="gate-lock-badge" class="w-10 h-10 rounded-2xl bg-rose-500/20 border border-rose-500/40 text-rose-400 flex items-center justify-center">
+            <i data-lucide="lock" class="w-5 h-5"></i>
+          </div>
+          <div>
+            <span id="gate-mode-label" class="text-[11px] font-extrabold uppercase tracking-wider text-rose-400 block">
+              PANEL QULFLANGAN — FACE ID SHART
+            </span>
+            <h3 id="gate-user-title" class="font-extrabold text-base text-white">Malika Karimova (Kassir)</h3>
+          </div>
+        </div>
+        <button onclick="logoutUser()" class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-bold text-slate-300 transition">
+          Chiqish
+        </button>
+      </div>
+
+      <!-- Status Banner -->
+      <div id="gate-warning-banner" class="mb-5 p-3.5 rounded-2xl bg-rose-950/60 border border-rose-800/70 text-xs text-rose-200 flex items-start gap-2.5">
+        <i data-lucide="shield-alert" class="w-4 h-4 text-rose-400 shrink-0 mt-0.5"></i>
+        <p id="gate-warning-text">
+          Siz hali ishga kirish uchun <strong>Face ID</strong> tasdig'idan o'tmadingiz. Yuzingiz kamerada ko'rinmaguncha tizim funksiyalari ishlamaydi!
+        </p>
+      </div>
+
+      <!-- Biometric Scanner HUD -->
+      <div class="flex flex-col items-center">
+        <div id="gate-scanner-frame" class="relative w-64 h-64 sm:w-72 sm:h-72 rounded-full overflow-hidden bg-slate-950 border-4 border-rose-500/70 shadow-[0_0_40px_rgba(244,63,94,0.2)] flex items-center justify-center transition-all duration-300">
+          <!-- Real Webcam Stream -->
+          <video id="gate-webcam-video" autoplay playsinline muted class="w-full h-full object-cover scale-x-[-1] hidden"></video>
+          <!-- Hidden Canvas for Real-time Frame Face/Motion/Skin Analysis -->
+          <canvas id="gate-analysis-canvas" width="96" height="96" class="hidden"></canvas>
+
+          <!-- Virtual / Fallback HUD when camera is blocked or initializing -->
+          <div id="gate-camera-fallback" class="flex flex-col items-center justify-center text-center p-6">
+            <i data-lucide="scan-face" class="w-20 h-20 text-indigo-400 mb-3 animate-pulse"></i>
+            <p id="gate-fallback-msg" class="text-xs font-bold text-slate-300">Kamera ishga tushirilmoqda...</p>
+            <p class="text-[11px] text-slate-500 mt-1">Yuzingizni kamera markaziga tuting</p>
+          </div>
+
+          <!-- Oval Face Guide Overlay -->
+          <div id="gate-oval-guide" class="absolute inset-6 rounded-full border-2 border-dashed border-white/40 pointer-events-none animate-pulse-ring"></div>
+
+          <!-- Laser Scan Line -->
+          <div id="gate-laser-line" class="absolute left-6 right-6 h-0.5 bg-rose-400 shadow-[0_0_15px_#fb7185] animate-scan pointer-events-none"></div>
+
+          <!-- Progress Ring / Percentage -->
+          <div id="gate-detect-badge" class="absolute bottom-3 px-3 py-1 rounded-full bg-slate-900/90 border border-slate-700 text-[11px] font-extrabold text-amber-400">
+            Yuz qidirilmoqda...
+          </div>
+        </div>
+
+        <!-- Live Detection Status Text -->
+        <div id="gate-status-box" class="w-full mt-5 p-4 rounded-2xl bg-slate-800/90 border border-slate-700 text-center">
+          <p id="gate-status-main" class="text-sm font-extrabold text-white">Kameraga qarang — yuzingiz avtomatik aniqlanadi</p>
+          <p id="gate-status-sub" class="text-xs text-slate-400 mt-1">Face ID 1 marta tasdiqlangach, ish kabinetingiz to'liq ochiladi.</p>
+        </div>
+
+        <!-- Fallback Action Button (If device has no webcam or user blocks browser camera permission) -->
+        <div id="gate-fallback-controls" class="w-full mt-4 flex flex-col sm:flex-row gap-2.5">
+          <button onclick="startGateCamera()" class="flex-1 py-2.5 px-4 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-bold text-slate-200 transition flex items-center justify-center gap-2">
+            <i data-lucide="camera" class="w-4 h-4 text-indigo-400"></i>
+            <span>Kamerani Qayta Ulash</span>
+          </button>
+          <button onclick="triggerVirtualFaceRecognition()" class="flex-1 py-2.5 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-xs font-bold text-white transition flex items-center justify-center gap-2 shadow-lg">
+            <i data-lucide="scan-face" class="w-4 h-4"></i>
+            <span>Yuzni Ko'rsatish (Kamerasiz Sinov)</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- 3. MAIN ERP & POS WORKSPACE SHELL (UNLOCKED AFTER AUTH + FACE ID)     -->
+  <!-- ===================================================================== -->
+  <div id="app-shell" class="hidden min-h-screen flex flex-col lg:flex-row">
+
+    <!-- MOBILE HEADER -->
+    <header class="lg:hidden flex items-center justify-between px-4 py-3 bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 sticky top-0 z-30">
+      <div class="flex items-center gap-2.5">
+        <div class="w-9 h-9 rounded-xl bg-indigo-600 text-white flex items-center justify-center font-extrabold text-sm shadow-sm">
+          ERP
+        </div>
+        <div>
+          <h1 id="mobile-user-name" class="font-bold text-sm leading-tight">Foydalanuvchi</h1>
+          <p id="mobile-user-role" class="text-[11px] font-semibold text-emerald-600">Face ID Tasdiqlangan ✓</p>
+        </div>
+      </div>
+      <div class="flex items-center gap-2">
+        <button onclick="openFaceIDCheckoutGate()" class="px-2.5 py-2 rounded-lg bg-amber-50 dark:bg-amber-950/60 text-amber-600 dark:text-amber-400 text-xs font-bold">
+          Ishdan Chiqish
+        </button>
+        <button onclick="toggleMobileSidebar()" class="p-2 rounded-lg bg-slate-900 dark:bg-slate-800 text-white">
+          <i data-lucide="menu" class="w-5 h-5"></i>
+        </button>
+      </div>
+    </header>
+
+    <!-- SIDEBAR NAVIGATION (STRICTLY FILTERED BY ROLE) -->
+    <aside id="sidebar" class="fixed inset-y-0 left-0 z-40 w-72 bg-white dark:bg-slate-900 border-r border-slate-200 dark:border-slate-800 transform -translate-x-full lg:translate-x-0 lg:static lg:inset-auto transition-transform duration-200 flex flex-col justify-between">
+      <div>
+        <!-- Brand Logo -->
+        <div class="hidden lg:flex items-center justify-between px-6 py-5 border-b border-slate-200 dark:border-slate-800">
+          <div class="flex items-center gap-3">
+            <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-indigo-600 to-emerald-600 text-white flex items-center justify-center font-extrabold text-lg shadow-md">
+              <i data-lucide="layers" class="w-5 h-5"></i>
+            </div>
+            <div>
+              <span class="font-extrabold text-base tracking-tight block">SmartBiznes</span>
+              <span class="text-xs text-slate-500 dark:text-slate-400 font-semibold">ERP & POS Tizimi</span>
+            </div>
+          </div>
+          <button onclick="toggleTheme()" title="Mavzuni o'zgartirish" class="p-2 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 transition">
+            <i data-lucide="moon" class="w-4 h-4 dark:hidden text-slate-700"></i>
+            <i data-lucide="sun" class="w-4 h-4 hidden dark:block text-amber-400"></i>
+          </button>
+        </div>
+
+        <!-- Logged-in User Profile Card with Face ID Status -->
+        <div class="p-4 mx-4 mt-4 rounded-2xl bg-slate-100/90 dark:bg-slate-800/80 border border-slate-200/80 dark:border-slate-700">
+          <div class="flex items-center justify-between mb-2">
+            <span id="sidebar-role-badge" class="px-2.5 py-0.5 rounded-full text-[11px] font-extrabold uppercase tracking-wider bg-indigo-600 text-white">
+              ADMIN
+            </span>
+            <span id="sidebar-face-status" class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-emerald-100 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-400">
+              Face ID ✓
+            </span>
+          </div>
+          <p id="sidebar-user-name" class="font-extrabold text-sm text-slate-900 dark:text-white truncate">
+            Azizbek Rahimov
+          </p>
+          <p id="sidebar-checkin-time" class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 font-mono">
+            Ishga kirdi: 08:45:00
+          </p>
+        </div>
+
+        <!-- Dynamic Role-Based Navigation Menu -->
+        <div class="px-6 pt-4 pb-1">
+          <span class="text-[10px] font-extrabold uppercase tracking-wider text-slate-400">Ishchi Bo'limlari</span>
+        </div>
+        <nav class="px-4 py-2 space-y-1.5" id="nav-menu">
+          <!-- Rendered dynamically based ONLY on current user's role -->
+        </nav>
+      </div>
+
+      <!-- Bottom Role Metric & Checkout / Logout -->
+      <div class="p-4 border-t border-slate-200 dark:border-slate-800 space-y-2.5">
+        <div id="sidebar-role-metric" class="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/70 dark:border-slate-700/70"></div>
+        
+        <button id="sidebar-checkout-btn" onclick="openFaceIDCheckoutGate()" class="w-full py-2.5 px-4 rounded-xl bg-amber-50 dark:bg-amber-950/50 hover:bg-amber-600 text-amber-700 dark:text-amber-400 hover:text-white border border-amber-200/80 dark:border-amber-800/60 text-xs font-bold transition flex items-center justify-center gap-2">
+          <i data-lucide="scan-face" class="w-4 h-4"></i>
+          <span>Face ID: Ishdan Chiqish</span>
+        </button>
+
+        <button onclick="logoutUser()" class="w-full py-2.5 px-4 rounded-xl bg-rose-50 dark:bg-rose-950/50 hover:bg-rose-600 text-rose-600 dark:text-rose-400 hover:text-white border border-rose-200/70 dark:border-rose-800/60 text-xs font-bold transition flex items-center justify-center gap-2">
+          <i data-lucide="log-out" class="w-4 h-4"></i>
+          <span>Tizimdan Chiqish</span>
+        </button>
+      </div>
+    </aside>
+
+    <!-- MOBILE SIDEBAR BACKDROP -->
+    <div id="sidebar-backdrop" onclick="toggleMobileSidebar()" class="fixed inset-0 bg-slate-900/50 z-30 hidden lg:hidden"></div>
+
+    <!-- MAIN CONTENT AREA -->
+    <main class="flex-1 p-4 sm:p-6 lg:p-8 max-w-[1600px] w-full mx-auto overflow-x-hidden">
+
+      <!-- TOP BAR INFO -->
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
+        <div>
+          <h2 id="page-title" class="text-2xl sm:text-3xl font-extrabold tracking-tight">Bo'lim Sarlavhasi</h2>
+          <p id="page-subtitle" class="text-sm text-slate-500 dark:text-slate-400 mt-0.5">Bo'lim tavsifi</p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2.5">
+          <div class="px-3.5 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs font-semibold flex items-center gap-2 shadow-sm">
+            <i data-lucide="clock" class="w-4 h-4 text-emerald-600"></i>
+            <span id="live-clock">21:07:00</span>
+          </div>
+          <button id="topbar-checkout-btn" onclick="openFaceIDCheckoutGate()" class="px-3.5 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold flex items-center gap-1.5 shadow-sm transition">
+            <i data-lucide="scan-face" class="w-4 h-4"></i>
+            <span>Face ID: Ishdan Chiqish</span>
+          </button>
+          <button onclick="logoutUser()" class="px-3.5 py-2 rounded-xl bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-800 text-xs font-bold flex items-center gap-1.5 shadow-sm transition">
+            <i data-lucide="log-out" class="w-3.5 h-3.5 text-rose-600"></i>
+            <span>Chiqish</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- ===================================================================== -->
+      <!-- SECTION 1: ADMIN UMUMIY STATISTIKA (ONLY ADMIN)                       -->
+      <!-- ===================================================================== -->
+      <section id="tab-dashboard" class="tab-section hidden space-y-6">
+        <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 sm:gap-6">
+          <div class="bg-white dark:bg-slate-900 rounded-2xl p-5 border border-slate-200/80 dark:border-slate-800 shadow-sm">
+            <div class="flex items-center justify-between mb-3">
+              <span class="text-xs font-bold uppercase tracking-wider text-slate-500">Bugungi Jami Savdo</span>
+              <div class="w-10 h-10 rounded-xl bg-emerald-100 dark:bg-emerald-950 text-emerald-600 flex items-center justify-center">
+                <i data-lucide="trending-up" class="w-5 h-5"></i>
+              </div>
+            </div>
+            <div id="kpi-total-sales" class="text-2xl font-extrabold">0 so'm</div>
+            <div class="mt-2 text-xs text-emerald-600 dark:text-emerald-400 font-semibold" id="kpi-sales-breakdown">Magazin: 0 | Oshxona: 0</div>
+          </div>
+
+          <div class="bg-white dark:bg-slate-900 rounded-2xl p-5 border border-slate-200/80 dark:border-slate-800 shadow-sm">
+            <div class="flex items-center justify-between mb-3">
+              <span class="text-xs font-bold uppercase tracking-wider text-slate-500">Kassadagi Sof Pul</span>
+              <div class="w-10 h-10 rounded-xl bg-indigo-100 dark:bg-indigo-950 text-indigo-600 flex items-center justify-center">
+                <i data-lucide="banknote" class="w-5 h-5"></i>
+              </div>
+            </div>
+            <div id="kpi-cash-balance" class="text-2xl font-extrabold">0 so'm</div>
+            <div class="mt-2 text-xs text-slate-500">Xarajat va avanslar chegirilgan</div>
+          </div>
+
+          <div class="bg-white dark:bg-slate-900 rounded-2xl p-5 border border-slate-200/80 dark:border-slate-800 shadow-sm">
+            <div class="flex items-center justify-between mb-3">
+              <span class="text-xs font-bold uppercase tracking-wider text-slate-500">Umumiy Tovar Qiymati</span>
+              <div class="w-10 h-10 rounded-xl bg-amber-100 dark:bg-amber-950 text-amber-600 flex items-center justify-center">
+                <i data-lucide="boxes" class="w-5 h-5"></i>
+              </div>
+            </div>
+            <div id="kpi-warehouse-value" class="text-2xl font-extrabold">0 so'm</div>
+            <div class="mt-2 text-xs font-semibold text-amber-600">Sklad + Magazin + Oshxona</div>
+          </div>
+
+          <div class="bg-white dark:bg-slate-900 rounded-2xl p-5 border border-slate-200/80 dark:border-slate-800 shadow-sm">
+            <div class="flex items-center justify-between mb-3">
+              <span class="text-xs font-bold uppercase tracking-wider text-slate-500">Ishdagi Xodimlar (Face ID)</span>
+              <div class="w-10 h-10 rounded-xl bg-purple-100 dark:bg-purple-950 text-purple-600 flex items-center justify-center">
+                <i data-lucide="user-check" class="w-5 h-5"></i>
+              </div>
+            </div>
+            <div id="kpi-active-staff" class="text-2xl font-extrabold">0 / 0</div>
+            <div class="mt-2 text-xs text-slate-500">Face ID orqali ishga kirganlar</div>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+          <div class="lg:col-span-2 bg-white dark:bg-slate-900 rounded-2xl p-6 border border-slate-200/80 dark:border-slate-800 shadow-sm">
+            <div class="flex items-center justify-between mb-4">
+              <div>
+                <h3 class="font-bold text-lg">Haftalik Savdo Dinamikasi</h3>
+                <p class="text-xs text-slate-500">Magazin POS va Oshxona buyurtmalari (mln so'm)</p>
+              </div>
+              <span class="px-3 py-1 rounded-full text-xs font-semibold bg-indigo-100 dark:bg-indigo-950 text-indigo-700 dark:text-indigo-300">Jonli</span>
+            </div>
+            <div class="h-72 w-full">
+              <canvas id="salesChart"></canvas>
+            </div>
+          </div>
+
+          <div class="bg-white dark:bg-slate-900 rounded-2xl p-6 border border-slate-200/80 dark:border-slate-800 shadow-sm">
+            <h3 class="font-bold text-lg mb-1">Eng Ko'p Sotilganlar</h3>
+            <p class="text-xs text-slate-500 mb-4">Top mahsulotlar reytingi</p>
+            <div id="top-selling-list" class="space-y-3"></div>
+          </div>
+        </div>
+
+        <div class="bg-white dark:bg-slate-900 rounded-2xl p-6 border border-slate-200/80 dark:border-slate-800 shadow-sm">
+          <h3 class="font-bold text-lg mb-4">Tizimdagi So'nggi Harakatlar</h3>
+          <div id="activity-log-list" class="space-y-2.5 max-h-60 overflow-y-auto pr-2"></div>
+        </div>
+      </section>
+
+      <!-- ===================================================================== -->
+      <!-- SECTION 2: MAGAZIN KASSA (POS) — KASSIR & ADMIN                       -->
+      <!-- ===================================================================== -->
+      <section id="tab-pos" class="tab-section hidden">
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+          <div class="lg:col-span-2 space-y-4">
+            <div class="bg-white dark:bg-slate-900 rounded-2xl p-4 border border-slate-200/80 dark:border-slate-800 shadow-sm flex flex-col sm:flex-row gap-3">
+              <div class="relative flex-1">
+                <i data-lucide="search" class="w-4 h-4 absolute left-3.5 top-3.5 text-slate-400"></i>
+                <input id="pos-search" oninput="renderPOSProducts()" type="text" placeholder="Tovar nomi yoki shtrix-kodni yozing..." class="w-full pl-10 pr-4 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+              </div>
+              <div class="px-4 py-2.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-400 text-xs font-bold flex items-center gap-2">
+                <i data-lucide="store" class="w-4 h-4"></i>
+                <span>Do'kon vitrinasidagi tovarlar</span>
+              </div>
+            </div>
+
+            <div id="pos-products-grid" class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4"></div>
+          </div>
+
+          <div class="bg-white dark:bg-slate-900 rounded-2xl p-5 border border-slate-200/80 dark:border-slate-800 shadow-sm flex flex-col justify-between h-fit sticky top-6">
+            <div>
+              <div class="flex items-center justify-between pb-3 border-b border-slate-200 dark:border-slate-800">
+                <h3 class="font-bold text-lg flex items-center gap-2">
+                  <i data-lucide="receipt" class="w-5 h-5 text-emerald-600"></i> Mijoz Cheki
+                </h3>
+                <button onclick="clearPOSCart()" class="text-xs font-semibold text-rose-600 hover:underline">Tozalash</button>
+              </div>
+
+              <div id="pos-cart-items" class="my-4 space-y-3 max-h-72 overflow-y-auto pr-1"></div>
+            </div>
+
+            <div class="pt-4 border-t border-slate-200 dark:border-slate-800 space-y-3.5">
+              <div class="flex items-center justify-between gap-3">
+                <label class="text-xs font-bold text-slate-500">Chegirma (%):</label>
+                <input id="pos-discount" type="number" min="0" max="50" value="0" oninput="renderPOSCart()" class="w-20 px-2.5 py-1.5 rounded-lg bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-bold text-right" />
+              </div>
+
+              <div class="space-y-1 text-sm">
+                <div class="flex justify-between text-slate-500">
+                  <span>Tovarlar soni:</span>
+                  <span id="pos-total-items" class="font-semibold text-slate-800 dark:text-slate-200">0 ta</span>
+                </div>
+                <div class="flex justify-between text-lg font-extrabold pt-1">
+                  <span>Jami To'lov:</span>
+                  <span id="pos-total-amount" class="text-emerald-600 dark:text-emerald-400">0 so'm</span>
+                </div>
+              </div>
+
+              <div>
+                <label class="text-xs font-bold uppercase text-slate-500 block mb-1.5">To'lov Turi</label>
+                <div class="grid grid-cols-3 gap-2">
+                  <button type="button" onclick="selectPaymentMethod('Naqd')" class="pay-method-btn py-2 rounded-xl text-xs font-bold border border-emerald-600 bg-emerald-600 text-white">💵 Naqd</button>
+                  <button type="button" onclick="selectPaymentMethod('Karta')" class="pay-method-btn py-2 rounded-xl text-xs font-bold border border-slate-200 dark:border-slate-700">💳 Karta</button>
+                  <button type="button" onclick="selectPaymentMethod('Nasiya')" class="pay-method-btn py-2 rounded-xl text-xs font-bold border border-slate-200 dark:border-slate-700">📝 Nasiya</button>
+                </div>
+              </div>
+
+              <button onclick="completePOSSale()" class="w-full py-3.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm shadow-lg shadow-emerald-600/20 transition flex items-center justify-center gap-2">
+                <i data-lucide="check-circle-2" class="w-5 h-5"></i>
+                <span>To'lovni Tasdiqlash & Chek</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===================================================================== -->
+      <!-- SECTION 3: DO'KON QOLDIG'I & KASSIR HISOBOTI (KASSIR)                 -->
+      <!-- ===================================================================== -->
+      <section id="tab-store-report" class="tab-section hidden space-y-6">
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <div class="bg-white dark:bg-slate-900 rounded-2xl p-5 border border-slate-200/80 dark:border-slate-800">
+            <span class="text-xs font-bold uppercase text-slate-500">Bugungi Magazin Savdosi</span>
+            <div id="cashier-rep-total" class="text-2xl font-extrabold text-emerald-600 mt-1">0 so'm</div>
+          </div>
+          <div class="bg-white dark:bg-slate-900 rounded-2xl p-5 border border-slate-200/80 dark:border-slate-800">
+            <span class="text-xs font-bold uppercase text-slate-500">Naqd / Karta / Nasiya</span>
+            <div id="cashier-rep-methods" class="text-sm font-extrabold text-slate-800 dark:text-slate-200 mt-2">Naqd: 0 | Karta: 0</div>
+          </div>
+          <div class="bg-white dark:bg-slate-900 rounded-2xl p-5 border border-slate-200/80 dark:border-slate-800">
+            <span class="text-xs font-bold uppercase text-slate-500">Do'kondagi Tovarlar Soni</span>
+            <div id="cashier-rep-items" class="text-2xl font-extrabold text-blue-600 mt-1">0 dona</div>
+          </div>
+        </div>
+
+        <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-sm overflow-hidden">
+          <div class="p-5 border-b border-slate-200 dark:border-slate-800">
+            <h3 class="font-bold text-lg">Do'kon Vitrinasi Qoldig'i (Sotilgan / Qolgan)</h3>
+            <p class="text-xs text-slate-500">Skladdan do'konga chiqarilgan tovarlar harakati</p>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse">
+              <thead>
+                <tr class="bg-slate-50 dark:bg-slate-800/60 text-xs font-bold uppercase text-slate-500 border-b border-slate-200 dark:border-slate-800">
+                  <th class="py-3.5 px-4">Tovar Nomi</th>
+                  <th class="py-3.5 px-4">Sotish Narxi</th>
+                  <th class="py-3.5 px-4">Jami Sotilgan</th>
+                  <th class="py-3.5 px-4">Do'konda Qolgan</th>
+                  <th class="py-3.5 px-4">Holati</th>
+                </tr>
+              </thead>
+              <tbody id="store-inventory-tbody" class="divide-y divide-slate-100 dark:divide-slate-800 text-sm"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===================================================================== -->
+      <!-- SECTION 4: OSHXONA KDS BUYURTMALAR (OSHPAZ & ADMIN)                   -->
+      <!-- ===================================================================== -->
+      <section id="tab-kitchen" class="tab-section hidden space-y-6">
+        <div class="bg-white dark:bg-slate-900 rounded-2xl p-5 border border-slate-200/80 dark:border-slate-800 shadow-sm">
+          <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-4">
+            <div>
+              <h3 class="font-bold text-lg flex items-center gap-2">
+                <i data-lucide="utensils" class="w-5 h-5 text-rose-500"></i> Yangi Taom Buyurtmasi Qabul Qilish
+              </h3>
+              <p class="text-xs text-slate-500">Buyurtma oshxona ekraniga tushadi va tayyor bo'lganda masalliq qoldig'i avtomatik kamayadi</p>
+            </div>
+            <div class="flex items-center gap-2">
+              <label class="text-xs font-semibold text-slate-500">Stol:</label>
+              <select id="kitchen-table-select" class="px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm font-bold">
+                <option value="Stol #1">Stol #1</option>
+                <option value="Stol #2">Stol #2</option>
+                <option value="Stol #3">Stol #3</option>
+                <option value="Stol #4">Stol #4</option>
+                <option value="Saboy (Olib ketish)">Saboy (Olib ketish)</option>
+              </select>
+            </div>
+          </div>
+
+          <div id="kitchen-menu-buttons" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3"></div>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+          <div class="bg-slate-100/80 dark:bg-slate-900/60 rounded-2xl p-4 border border-slate-200 dark:border-slate-800">
+            <div class="flex items-center justify-between mb-4">
+              <span class="font-bold text-sm flex items-center gap-2 text-rose-600">
+                <span class="w-2.5 h-2.5 rounded-full bg-rose-500 animate-ping"></span> YANGI BUYURTMALAR
+              </span>
+              <span id="kds-count-pending" class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-rose-100 dark:bg-rose-950 text-rose-700">0</span>
+            </div>
+            <div id="kds-col-pending" class="space-y-3"></div>
+          </div>
+
+          <div class="bg-slate-100/80 dark:bg-slate-900/60 rounded-2xl p-4 border border-slate-200 dark:border-slate-800">
+            <div class="flex items-center justify-between mb-4">
+              <span class="font-bold text-sm flex items-center gap-2 text-amber-600">
+                <i data-lucide="flame" class="w-4 h-4"></i> TAYYORLANMOQDA
+              </span>
+              <span id="kds-count-cooking" class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-100 dark:bg-amber-950 text-amber-700">0</span>
+            </div>
+            <div id="kds-col-cooking" class="space-y-3"></div>
+          </div>
+
+          <div class="bg-slate-100/80 dark:bg-slate-900/60 rounded-2xl p-4 border border-slate-200 dark:border-slate-800">
+            <div class="flex items-center justify-between mb-4">
+              <span class="font-bold text-sm flex items-center gap-2 text-emerald-600">
+                <i data-lucide="check-circle" class="w-4 h-4"></i> TAYYOR BO'LDI
+              </span>
+              <span id="kds-count-ready" class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-100 dark:bg-emerald-950 text-emerald-700">0</span>
+            </div>
+            <div id="kds-col-ready" class="space-y-3"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===================================================================== -->
+      <!-- SECTION 5: OSHXONA MASALLIQLARI QOLDIG'I (OSHPAZ)                      -->
+      <!-- ===================================================================== -->
+      <section id="tab-kitchen-stock" class="tab-section hidden space-y-6">
+        <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-sm overflow-hidden">
+          <div class="p-5 border-b border-slate-200 dark:border-slate-800">
+            <h3 class="font-bold text-lg">Oshxona Omboridagi Masalliqlar Qoldig'i</h3>
+            <p class="text-xs text-slate-500">Skladdan oshxonaga berilgan mahsulotlar va pishirilgan taomlar sarfi</p>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse">
+              <thead>
+                <tr class="bg-slate-50 dark:bg-slate-800/60 text-xs font-bold uppercase text-slate-500 border-b border-slate-200 dark:border-slate-800">
+                  <th class="py-3.5 px-4">Masalliq Nomi</th>
+                  <th class="py-3.5 px-4">Oshxonada Qolgan</th>
+                  <th class="py-3.5 px-4">Holati</th>
+                </tr>
+              </thead>
+              <tbody id="kitchen-stock-tbody" class="divide-y divide-slate-100 dark:divide-slate-800 text-sm"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===================================================================== -->
+      <!-- SECTION 6: OMBORXONA VA TRANSFER (OMBORXONACHI & ADMIN)               -->
+      <!-- ===================================================================== -->
+      <section id="tab-warehouse" class="tab-section hidden space-y-6">
+        <div class="bg-white dark:bg-slate-900 rounded-2xl p-6 border border-slate-200/80 dark:border-slate-800 shadow-sm">
+          <h3 class="font-bold text-lg mb-1 flex items-center gap-2">
+            <i data-lucide="arrow-right-left" class="w-5 h-5 text-amber-600"></i> Skladdan Bo'limlarga Tovar Chiqarish (Transfer)
+          </h3>
+          <p class="text-xs text-slate-500 mb-4">Skladdan chiqarilgan tovar avtomatik Magazin yoki Oshxona hisobiga o'tadi</p>
+
+          <form onsubmit="handleStockTransfer(event)" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 items-end">
+            <div>
+              <label class="text-xs font-semibold text-slate-600 dark:text-slate-400 block mb-1.5">Mahsulotni tanlang</label>
+              <select id="transfer-product" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm font-semibold"></select>
+            </div>
+            <div>
+              <label class="text-xs font-semibold text-slate-600 dark:text-slate-400 block mb-1.5">Qayerga chiqariladi?</label>
+              <select id="transfer-destination" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm font-semibold">
+                <option value="STORE">🛒 Magazin Vitrinasiga</option>
+                <option value="KITCHEN">👨‍🍳 Oshxona Omboriga</option>
+              </select>
+            </div>
+            <div>
+              <label class="text-xs font-semibold text-slate-600 dark:text-slate-400 block mb-1.5">Miqdori</label>
+              <input id="transfer-qty" type="number" min="1" value="10" required class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm font-bold" />
+            </div>
+            <button type="submit" class="py-2.5 px-5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-bold text-sm transition flex items-center justify-center gap-2 shadow-sm">
+              <i data-lucide="send" class="w-4 h-4"></i> Skladdan Chiqarish
+            </button>
+          </form>
+        </div>
+
+        <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-sm overflow-hidden">
+          <div class="p-5 border-b border-slate-200 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <h3 class="font-bold text-lg">Sklad, Magazin va Oshxona Qoldiqlari</h3>
+            <button onclick="openAddProductModal()" class="px-4 py-2 rounded-xl bg-slate-900 dark:bg-amber-600 hover:opacity-90 text-white text-xs font-bold flex items-center gap-1.5 w-fit">
+              <i data-lucide="plus" class="w-4 h-4"></i> Skladga Yangi Tovar Kirimi
+            </button>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse">
+              <thead>
+                <tr class="bg-slate-50 dark:bg-slate-800/60 text-xs font-bold uppercase text-slate-500 border-b border-slate-200 dark:border-slate-800">
+                  <th class="py-3.5 px-4">Tovar Nomi</th>
+                  <th class="py-3.5 px-4">Narxi</th>
+                  <th class="py-3.5 px-4">📦 Skladda Bor</th>
+                  <th class="py-3.5 px-4">🛒 Magazinda</th>
+                  <th class="py-3.5 px-4">👨‍🍳 Oshxonada</th>
+                  <th class="py-3.5 px-4">Holati</th>
+                </tr>
+              </thead>
+              <tbody id="warehouse-table-body" class="divide-y divide-slate-100 dark:divide-slate-800 text-sm"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="bg-white dark:bg-slate-900 rounded-2xl p-5 border border-slate-200/80 dark:border-slate-800 shadow-sm">
+          <h3 class="font-bold text-base mb-3">Skladdan Chiqimlar Tarixi</h3>
+          <div id="transfer-history-list" class="space-y-2 text-sm"></div>
+        </div>
+      </section>
+
+      <!-- ===================================================================== -->
+      <!-- SECTION 7: FACE ID DAVOMAT JURNALI (ADMIN: HAMMA / ISHCHI: O'ZI)      -->
+      <!-- ===================================================================== -->
+      <section id="tab-faceid" class="tab-section hidden space-y-6">
+        <div class="bg-white dark:bg-slate-900 rounded-2xl p-6 border border-slate-200/80 dark:border-slate-800 shadow-sm">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-5">
+            <div>
+              <h3 id="attendance-table-title" class="font-bold text-lg">Face ID Davomat Jurnali</h3>
+              <p class="text-xs text-slate-500">Xodimlarning Face ID kameradan o'tgan aniq vaqtlari va ish holati</p>
+            </div>
+            <button onclick="openFaceIDCheckoutGate()" class="px-4 py-2.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold flex items-center gap-2 w-fit">
+              <i data-lucide="scan-face" class="w-4 h-4"></i>
+              <span>Face ID Skanerini Ochish (Ishdan Chiqish)</span>
+            </button>
+          </div>
+
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse">
+              <thead>
+                <tr class="bg-slate-50 dark:bg-slate-800/60 text-xs font-bold uppercase text-slate-500 border-b border-slate-200 dark:border-slate-800">
+                  <th class="py-3.5 px-4">Xodim</th>
+                  <th class="py-3.5 px-4">Ishga Kirgan (Check-in)</th>
+                  <th class="py-3.5 px-4">Ishdan Chiqqan (Check-out)</th>
+                  <th class="py-3.5 px-4">Ishlagan Kun</th>
+                  <th class="py-3.5 px-4">Face ID Holati</th>
+                </tr>
+              </thead>
+              <tbody id="attendance-table-body" class="divide-y divide-slate-100 dark:divide-slate-800 text-sm"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===================================================================== -->
+      <!-- SECTION 8: BUXGALTERIYA & OYLIK (ONLY ADMIN)                          -->
+      <!-- ===================================================================== -->
+      <section id="tab-accounting" class="tab-section hidden space-y-6">
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <div class="bg-white dark:bg-slate-900 rounded-2xl p-5 border border-slate-200/80 dark:border-slate-800">
+            <span class="text-xs font-bold uppercase text-slate-500">Jami Savdo Tushumi</span>
+            <div id="acc-total-income" class="text-2xl font-extrabold text-emerald-600 mt-1">0 so'm</div>
+          </div>
+          <div class="bg-white dark:bg-slate-900 rounded-2xl p-5 border border-slate-200/80 dark:border-slate-800">
+            <span class="text-xs font-bold uppercase text-slate-500">Xarajatlar & Avanslar</span>
+            <div id="acc-total-expense" class="text-2xl font-extrabold text-rose-600 mt-1">0 so'm</div>
+          </div>
+          <div class="bg-white dark:bg-slate-900 rounded-2xl p-5 border border-slate-200/80 dark:border-slate-800">
+            <span class="text-xs font-bold uppercase text-slate-500">Kassadagi Sof Qoldiq</span>
+            <div id="acc-net-cash" class="text-2xl font-extrabold text-indigo-600 mt-1">0 so'm</div>
+          </div>
+        </div>
+
+        <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-sm overflow-hidden">
+          <div class="p-5 border-b border-slate-200 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <h3 class="font-bold text-lg">Avtomatik Oylik Hisob-Kitob Jadvali</h3>
+              <p class="text-xs text-slate-500">Formula: (Belgilangan Oylik / 26 ish kuni) × Ishlagan kunlar − Avans</p>
+            </div>
+            <button onclick="openExpenseModal()" class="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold flex items-center gap-1.5 w-fit">
+              <i data-lucide="minus-circle" class="w-4 h-4"></i> Xarajat / Avans Yozish
+            </button>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse">
+              <thead>
+                <tr class="bg-slate-50 dark:bg-slate-800/60 text-xs font-bold uppercase text-slate-500 border-b border-slate-200 dark:border-slate-800">
+                  <th class="py-3.5 px-4">Xodim F.I.SH</th>
+                  <th class="py-3.5 px-4">Oylik Stavka</th>
+                  <th class="py-3.5 px-4">Kelgan Kun</th>
+                  <th class="py-3.5 px-4">Kelmagan</th>
+                  <th class="py-3.5 px-4">Avans</th>
+                  <th class="py-3.5 px-4">Qo'liga Tegadigan Oylik</th>
+                  <th class="py-3.5 px-4">Amal</th>
+                </tr>
+              </thead>
+              <tbody id="payroll-table-body" class="divide-y divide-slate-100 dark:divide-slate-800 text-sm"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===================================================================== -->
+      <!-- SECTION 9: ADMIN PANEL & XODIMLAR HR (ONLY ADMIN)                     -->
+      <!-- ===================================================================== -->
+      <section id="tab-employees" class="tab-section hidden space-y-6">
+        <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-sm overflow-hidden">
+          <div class="p-5 border-b border-slate-200 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <h3 class="font-bold text-lg">Xodimlar Ro'yxati va Login-Parol Boshqaruvi</h3>
+              <p class="text-xs text-slate-500">Yangi ishchi qo'shing — u o'z login-paroli bilan kirib Face ID orqali ish boshlaydi</p>
+            </div>
+            <button onclick="openAddEmployeeModal()" class="px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold flex items-center gap-2 shadow-sm w-fit">
+              <i data-lucide="user-plus" class="w-4 h-4"></i> Yangi Ishchi Qo'shish
+            </button>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse">
+              <thead>
+                <tr class="bg-slate-50 dark:bg-slate-800/60 text-xs font-bold uppercase text-slate-500 border-b border-slate-200 dark:border-slate-800">
+                  <th class="py-3.5 px-4">F.I.SH</th>
+                  <th class="py-3.5 px-4">Lavozim / Rol</th>
+                  <th class="py-3.5 px-4">Login</th>
+                  <th class="py-3.5 px-4">Parol</th>
+                  <th class="py-3.5 px-4">Oylik Maosh</th>
+                  <th class="py-3.5 px-4">Face ID Holati</th>
+                </tr>
+              </thead>
+              <tbody id="employees-table-body" class="divide-y divide-slate-100 dark:divide-slate-800 text-sm"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+    </main>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- MODALS                                                                -->
+  <!-- ===================================================================== -->
+
+  <!-- 1. Add Employee Modal -->
+  <div id="modal-add-employee" class="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm hidden items-center justify-center p-4">
+    <div class="bg-white dark:bg-slate-900 rounded-3xl max-w-md w-full p-6 border border-slate-200 dark:border-slate-800 shadow-2xl">
+      <div class="flex items-center justify-between mb-4">
+        <h3 class="font-extrabold text-lg">Yangi Ishchi Qo'shish</h3>
+        <button onclick="closeModal('modal-add-employee')" class="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <form onsubmit="handleAddEmployee(event)" class="space-y-4">
+        <div>
+          <label class="text-xs font-bold text-slate-500 block mb-1">Xodim F.I.SH</label>
+          <input id="emp-name" type="text" required placeholder="Masalan: Dilshod Karimov" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm" />
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="text-xs font-bold text-slate-500 block mb-1">Lavozimi (Rol)</label>
+            <select id="emp-role" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm font-semibold">
+              <option value="CASHIER">Kassir (Magazin)</option>
+              <option value="WAREHOUSE">Omborxonachi</option>
+              <option value="CHEF">Oshpaz (Oshxona)</option>
+              <option value="ADMIN">Admin</option>
+            </select>
+          </div>
+          <div>
+            <label class="text-xs font-bold text-slate-500 block mb-1">Oylik Maosh (so'm)</label>
+            <input id="emp-salary" type="number" required value="4500000" step="100000" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm font-bold" />
+          </div>
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="text-xs font-bold text-slate-500 block mb-1">Login yaratish</label>
+            <input id="emp-login" type="text" required placeholder="dilshod" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm" />
+          </div>
+          <div>
+            <label class="text-xs font-bold text-slate-500 block mb-1">Parol yaratish</label>
+            <input id="emp-password" type="text" required placeholder="1234" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm" />
+          </div>
+        </div>
+        <div class="p-3 rounded-xl bg-indigo-50 dark:bg-indigo-950/60 text-xs text-indigo-700 dark:text-indigo-300 flex items-center gap-2">
+          <i data-lucide="scan-face" class="w-4 h-4 shrink-0"></i>
+          <span>Yangi ishchi tizimga kirganda birinchi marta Face ID kamerasidan o'tadi.</span>
+        </div>
+        <button type="submit" class="w-full py-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-sm transition">
+          Saqlash va Login Yaratish
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- 2. Receipt Modal -->
+  <div id="modal-receipt" class="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm hidden items-center justify-center p-4">
+    <div class="bg-white text-slate-900 rounded-3xl max-w-sm w-full p-6 shadow-2xl border border-slate-200">
+      <div class="text-center border-b border-dashed border-slate-300 pb-4">
+        <div class="w-12 h-12 rounded-full bg-emerald-100 text-emerald-600 flex items-center justify-center mx-auto mb-2">
+          <i data-lucide="check" class="w-6 h-6"></i>
+        </div>
+        <h3 class="font-extrabold text-lg">SAVDO CHEKI</h3>
+        <p class="text-xs text-slate-500" id="receipt-meta">Chek #1045</p>
+      </div>
+      <div id="receipt-items-list" class="py-4 space-y-2 text-xs border-b border-dashed border-slate-300"></div>
+      <div class="py-3 space-y-1 text-sm">
+        <div class="flex justify-between font-extrabold text-base">
+          <span>JAMI TO'LOV:</span>
+          <span id="receipt-total">0 so'm</span>
+        </div>
+        <div class="flex justify-between text-xs text-slate-500">
+          <span>To'lov turi:</span>
+          <span id="receipt-method" class="font-bold">Naqd</span>
+        </div>
+      </div>
+      <button onclick="closeModal('modal-receipt')" class="mt-3 w-full py-2.5 rounded-xl bg-slate-900 text-white text-xs font-bold">Yopish</button>
+    </div>
+  </div>
+
+  <!-- 3. Expense / Advance Modal -->
+  <div id="modal-expense" class="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm hidden items-center justify-center p-4">
+    <div class="bg-white dark:bg-slate-900 rounded-3xl max-w-md w-full p-6 border border-slate-200 dark:border-slate-800 shadow-2xl">
+      <div class="flex items-center justify-between mb-4">
+        <h3 class="font-extrabold text-lg">Xarajat yoki Avans Yozish</h3>
+        <button onclick="closeModal('modal-expense')" class="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <form onsubmit="handleAddExpense(event)" class="space-y-4">
+        <div>
+          <label class="text-xs font-bold text-slate-500 block mb-1">Turi</label>
+          <select id="exp-type" onchange="toggleExpenseEmpSelect()" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm font-semibold">
+            <option value="ADVANCE">Xodimga Avans Berish</option>
+            <option value="STORE_EXPENSE">Magazin / Oshxona Xarajati</option>
+          </select>
+        </div>
+        <div id="exp-emp-wrapper">
+          <label class="text-xs font-bold text-slate-500 block mb-1">Xodimni tanlang</label>
+          <select id="exp-emp-id" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm"></select>
+        </div>
+        <div>
+          <label class="text-xs font-bold text-slate-500 block mb-1">Summa (so'm)</label>
+          <input id="exp-amount" type="number" required value="500000" min="1000" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm font-bold" />
+        </div>
+        <div>
+          <label class="text-xs font-bold text-slate-500 block mb-1">Izoh</label>
+          <input id="exp-note" type="text" required placeholder="Masalan: Oylik hisobidan avans" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm" />
+        </div>
+        <button type="submit" class="w-full py-3 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold text-sm transition">
+          Tasdiqlash
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- 4. Add Product Modal -->
+  <div id="modal-add-product" class="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm hidden items-center justify-center p-4">
+    <div class="bg-white dark:bg-slate-900 rounded-3xl max-w-md w-full p-6 border border-slate-200 dark:border-slate-800 shadow-2xl">
+      <div class="flex items-center justify-between mb-4">
+        <h3 class="font-extrabold text-lg">Skladga Yangi Tovar Kirimi</h3>
+        <button onclick="closeModal('modal-add-product')" class="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <form onsubmit="handleAddProduct(event)" class="space-y-4">
+        <div>
+          <label class="text-xs font-bold text-slate-500 block mb-1">Mahsulot Nomi</label>
+          <input id="prod-name" type="text" required placeholder="Masalan: Fanta 1.5L" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm" />
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="text-xs font-bold text-slate-500 block mb-1">Sotish Narxi (so'm)</label>
+            <input id="prod-price" type="number" required value="12000" min="500" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm font-bold" />
+          </div>
+          <div>
+            <label class="text-xs font-bold text-slate-500 block mb-1">Sklad Miqdori</label>
+            <input id="prod-qty" type="number" required value="50" min="1" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm font-bold" />
+          </div>
+        </div>
+        <button type="submit" class="w-full py-3 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-bold text-sm transition">
+          Skladga Qo'shish
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- JAVASCRIPT LOGIC: STRICT LOGIN + MANDATORY FACE ID GATE + RBAC        -->
+  <!-- ===================================================================== -->
+  <script>
+    const STORAGE_KEY = 'smartbiznes_erp_faceid_v3';
+
+    const ROLE_CONFIG = {
+      ADMIN: {
+        label: 'Admin',
+        badgeClass: 'bg-indigo-600 text-white',
+        defaultTab: 'dashboard',
+        menus: [
+          { id: 'dashboard', label: 'Umumiy Statistika', icon: 'bar-chart-3' },
+          { id: 'employees', label: 'Xodimlar & Login Yaratish', icon: 'users' },
+          { id: 'faceid', label: 'Face ID Davomat Jurnali', icon: 'scan-face' },
+          { id: 'accounting', label: 'Buxgalteriya & Oylik', icon: 'wallet' },
+          { id: 'warehouse', label: 'Omborxona (Sklad)', icon: 'package' },
+          { id: 'pos', label: 'Magazin Kassa (POS)', icon: 'shopping-cart' },
+          { id: 'kitchen', label: 'Oshxona (KDS)', icon: 'flame', badgeFn: (s) => s.kitchenOrders.filter(o => o.status !== 'READY').length }
+        ]
+      },
+      CASHIER: {
+        label: 'Kassir (Magazin)',
+        badgeClass: 'bg-emerald-600 text-white',
+        defaultTab: 'pos',
+        menus: [
+          { id: 'pos', label: 'Magazin Kassa (POS)', icon: 'shopping-cart' },
+          { id: 'store-report', label: 'Do\'kon Qoldig\'i & Hisobot', icon: 'store' },
+          { id: 'faceid', label: 'Mening Face ID Davomatim', icon: 'scan-face' }
+        ]
+      },
+      WAREHOUSE: {
+        label: 'Omborxonachi',
+        badgeClass: 'bg-amber-600 text-white',
+        defaultTab: 'warehouse',
+        menus: [
+          { id: 'warehouse', label: 'Omborxona & Sklad', icon: 'package' },
+          { id: 'faceid', label: 'Mening Face ID Davomatim', icon: 'scan-face' }
+        ]
+      },
+      CHEF: {
+        label: 'Oshpaz (Oshxona)',
+        badgeClass: 'bg-rose-600 text-white',
+        defaultTab: 'kitchen',
+        menus: [
+          { id: 'kitchen', label: 'Oshxona Buyurtmalar (KDS)', icon: 'flame', badgeFn: (s) => s.kitchenOrders.filter(o => o.status !== 'READY').length },
+          { id: 'kitchen-stock', label: 'Oshxona Masalliqlari', icon: 'utensils' },
+          { id: 'faceid', label: 'Mening Face ID Davomatim', icon: 'scan-face' }
+        ]
+      }
+    };
+
+    const TAB_META = {
+      dashboard: { title: 'Umumiy Statistika', sub: 'Magazin, oshxona, ombor va moliya ko\'rsatkichlari' },
+      employees: { title: 'Xodimlar & Login-Parol Yaratish', sub: 'Yangi ishchi qo\'shish, lavozim va kirish huquqlarini boshqarish' },
+      faceid: { title: 'Face ID Davomat Jurnali', sub: 'Yuz orqali ishga kirish va ketish vaqtini qayd etish' },
+      accounting: { title: 'Buxgalteriya & Avto-Oylik', sub: 'Davomat asosida oylik hisoblash, avans va kassa balansi' },
+      warehouse: { title: 'Omborxona & Skladdan Chiqarish', sub: 'Sklad qoldig\'i va Magazin/Oshxonaga mahsulot o\'tkazish' },
+      pos: { title: 'Magazin Kassa (POS Terminal)', sub: 'Tovarlarni chekka urish, narx hisoblash va sotuvni yakunlash' },
+      'store-report': { title: 'Do\'kon Qoldig\'i & Kassa Hisoboti', sub: 'Do\'kondagi tovarlar soni, sotilganlar va kassadagi tushum' },
+      kitchen: { title: 'Oshxona Buyurtmalar (KDS)', sub: 'Buyurtmalarni qabul qilish, pishirish va tayyor holatga o\'tkazish' },
+      'kitchen-stock': { title: 'Oshxona Masalliqlari Qoldig\'i', sub: 'Oshxonada mavjud masalliqlar zaxirasi' }
+    };
+
+    // faceStatus: 'not_checked_in' | 'checked_in' | 'checked_out'
+    const getDefaultState = () => ({
+      currentUserId: null,
+      activeTab: 'dashboard',
+      paymentMethod: 'Naqd',
+      storeSalesCash: 3100000,
+      storeSalesCard: 1750000,
+      storeSalesNasiya: 0,
+      kitchenSalesTotal: 3420000,
+      storeExpensesTotal: 650000,
+      employees: [
+        { id: 1, name: 'Azizbek Rahimov', role: 'ADMIN', login: 'admin', password: '1234', salary: 8000000, workedDays: 24, absentDays: 0, advance: 1000000, faceStatus: 'checked_in', checkIn: '08:45:00', checkOut: '—' },
+        { id: 2, name: 'Malika Karimova', role: 'CASHIER', login: 'kassir', password: '1234', salary: 4500000, workedDays: 22, absentDays: 1, advance: 500000, faceStatus: 'not_checked_in', checkIn: '—', checkOut: '—' },
+        { id: 3, name: 'Sardor Aliyev', role: 'WAREHOUSE', login: 'ombor', password: '1234', salary: 5000000, workedDays: 21, absentDays: 2, advance: 800000, faceStatus: 'not_checked_in', checkIn: '—', checkOut: '—' },
+        { id: 4, name: 'Jasur Toshmatov', role: 'CHEF', login: 'oshpaz', password: '1234', salary: 6500000, workedDays: 23, absentDays: 0, advance: 1200000, faceStatus: 'not_checked_in', checkIn: '—', checkOut: '—' }
+      ],
+      products: [
+        { id: 101, name: 'Coca-Cola 1.5L', barcode: '478001', price: 13000, warehouseQty: 120, storeQty: 35, kitchenQty: 20, soldQty: 84, unit: 'dona' },
+        { id: 102, name: 'Issiq Non (Patir)', barcode: '478002', price: 5000, warehouseQty: 60, storeQty: 25, kitchenQty: 40, soldQty: 142, unit: 'dona' },
+        { id: 103, name: 'Kungaboqar Yog\'i 1L', barcode: '478003', price: 21000, warehouseQty: 85, storeQty: 18, kitchenQty: 15, soldQty: 56, unit: 'dona' },
+        { id: 104, name: 'Mol Go\'shti (Lahm)', barcode: '478004', price: 95000, warehouseQty: 45, storeQty: 8, kitchenQty: 22, soldQty: 39, unit: 'kg' },
+        { id: 105, name: 'Qora Choy (250gr)', barcode: '478005', price: 18000, warehouseQty: 70, storeQty: 22, kitchenQty: 10, soldQty: 63, unit: 'quti' },
+        { id: 106, name: 'Shakar (Oq)', barcode: '478006', price: 14500, warehouseQty: 150, storeQty: 30, kitchenQty: 25, soldQty: 91, unit: 'kg' }
+      ],
+      kitchenDishes: [
+        { id: 'd1', name: 'To\'y Oshi (1 porsiya)', price: 32000, ingredientId: 104, ingredientUse: 0.25 },
+        { id: 'd2', name: 'Qiyma Shashlik (2 six)', price: 36000, ingredientId: 104, ingredientUse: 0.30 },
+        { id: 'd3', name: 'Maxsus Burger & Cola', price: 28000, ingredientId: 101, ingredientUse: 1 },
+        { id: 'd4', name: 'Ko\'k Choy + Issiq Non', price: 10000, ingredientId: 102, ingredientUse: 1 }
+      ],
+      kitchenOrders: [
+        { id: 501, table: 'Stol #2', dishName: 'To\'y Oshi (1 porsiya)', qty: 2, total: 64000, status: 'PENDING', time: '20:55', ingredientId: 104, ingredientUse: 0.5 },
+        { id: 502, table: 'Stol #4', dishName: 'Qiyma Shashlik (2 six)', qty: 1, total: 36000, status: 'COOKING', time: '20:50', ingredientId: 104, ingredientUse: 0.3 }
+      ],
+      posCart: [
+        { productId: 101, name: 'Coca-Cola 1.5L', price: 13000, qty: 2 },
+        { productId: 102, name: 'Issiq Non (Patir)', price: 5000, qty: 3 }
+      ],
+      transferHistory: [
+        { time: '18:15', product: 'Coca-Cola 1.5L', qty: 30, to: 'Magazin', by: 'Sardor Aliyev' },
+        { time: '17:40', product: 'Mol Go\'shti (Lahm)', qty: 15, to: 'Oshxona', by: 'Sardor Aliyev' }
+      ],
+      activityLogs: [
+        { time: '20:55', text: 'Oshxonaga buyurtma: Stol #2 — To\'y Oshi (2x)', badge: 'Oshxona' },
+        { time: '20:30', text: 'Magazin POS savdo: 145,000 so\'m (Karta)', badge: 'Kassa' },
+        { time: '18:15', text: 'Skladdan Magazinga 30 dona Coca-Cola 1.5L chiqarildi', badge: 'Ombor' }
+      ]
+    });
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) return JSON.parse(raw);
+      } catch (e) {}
+      return getDefaultState();
+    }
+
+    let state = loadState();
+    let salesChartInstance = null;
+    let gateStream = null;
+    let gateDetectTimer = null;
+    let gateMode = 'CHECK_IN'; // 'CHECK_IN' | 'CHECK_OUT'
+    let gateScanProgress = 0;
+    let gateLockedCompleted = false;
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch (e) {}
+    }
+
+    const formatMoney = (num) => Math.round(num).toLocaleString('uz-UZ') + " so'm";
+    const getNowFullTime = () => new Date().toTimeString().slice(0, 8);
+    const getNowShortTime = () => new Date().toTimeString().slice(0, 5);
+    const getCurrentUser = () => state.employees.find(e => e.id === state.currentUserId) || null;
+
+    // Web Audio API Subtle Chime for Face ID Success
+    function playConfirmationChime() {
+      try {
+        const ctx = new (window.AudioContext || window.webkitAudioContext)();
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(587.33, ctx.currentTime); // D5
+        osc.frequency.setValueAtTime(880, ctx.currentTime + 0.12); // A5
+        gain.gain.setValueAtTime(0.15, ctx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.45);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start();
+        osc.stop(ctx.currentTime + 0.46);
+      } catch (e) {}
+    }
+
+    function showToast(message, type = 'success') {
+      const container = document.getElementById('toast-container');
+      const colors = {
+        success: 'bg-emerald-600 text-white',
+        warning: 'bg-amber-600 text-white',
+        error: 'bg-rose-600 text-white',
+        info: 'bg-indigo-600 text-white'
+      };
+      const el = document.createElement('div');
+      el.className = `${colors[type] || colors.info} px-4 py-3 rounded-2xl shadow-xl text-xs font-bold flex items-center gap-2.5 pointer-events-auto transform transition-all duration-300 translate-y-2 opacity-0`;
+      el.innerHTML = `<i data-lucide="bell" class="w-4 h-4 shrink-0"></i><span>${message}</span>`;
+      container.appendChild(el);
+      lucide.createIcons();
+      requestAnimationFrame(() => el.classList.remove('translate-y-2', 'opacity-0'));
+      setTimeout(() => {
+        el.classList.add('opacity-0', 'translate-y-2');
+        setTimeout(() => el.remove(), 300);
+      }, 3200);
+    }
+
+    function addActivity(text, badge) {
+      state.activityLogs.unshift({ time: getNowShortTime(), text, badge });
+      if (state.activityLogs.length > 15) state.activityLogs.pop();
+    }
+
+    function toggleTheme() {
+      document.documentElement.classList.toggle('dark');
+      if (getCurrentUser()?.role === 'ADMIN' && state.activeTab === 'dashboard') {
+        renderChart();
+      }
+    }
+
+    function toggleMobileSidebar() {
+      const sidebar = document.getElementById('sidebar');
+      const backdrop = document.getElementById('sidebar-backdrop');
+      sidebar.classList.toggle('-translate-x-full');
+      backdrop.classList.toggle('hidden');
+    }
+
+    // =========================================================================
+    // 1. LOGIN + PASSWORD AUTHENTICATION
+    // =========================================================================
+    function renderLoginScreen() {
+      const list = document.getElementById('credential-chips-list');
+      list.innerHTML = state.employees.map(emp => {
+        const cfg = ROLE_CONFIG[emp.role];
+        const statusBadge = emp.faceStatus === 'checked_in'
+          ? '<span class="text-[10px] font-bold text-emerald-400">● Ishda (Face ID ✓)</span>'
+          : emp.faceStatus === 'checked_out'
+            ? '<span class="text-[10px] font-bold text-amber-400">● Ishdan chiqqan</span>'
+            : '<span class="text-[10px] font-bold text-rose-400">● Face ID kutilmoqda</span>';
+
+        return `
+          <button type="button" onclick="fillLoginCredentials('${emp.login}', '${emp.password}')" class="w-full p-3.5 rounded-2xl bg-slate-800/80 hover:bg-slate-800 border border-slate-700/80 hover:border-indigo-500 transition flex items-center justify-between text-left group">
+            <div>
+              <div class="flex items-center gap-2 flex-wrap">
+                <span class="font-bold text-sm text-white group-hover:text-indigo-300 transition">${emp.name}</span>
+                <span class="px-2 py-0.5 rounded-md text-[10px] font-extrabold uppercase ${cfg.badgeClass}">${cfg.label}</span>
+              </div>
+              <div class="flex items-center gap-3 mt-1">
+                <span class="text-[11px] text-slate-400 font-mono">Login: <strong class="text-slate-200">${emp.login}</strong> | Parol: <strong class="text-slate-200">${emp.password}</strong></span>
+                ${statusBadge}
+              </div>
+            </div>
+            <span class="px-2.5 py-1.5 rounded-xl bg-slate-700/90 group-hover:bg-indigo-600 text-[11px] font-bold text-white transition shrink-0">
+              Tanlash
+            </span>
+          </button>
+        `;
+      }).join('');
+      lucide.createIcons();
+    }
+
+    function fillLoginCredentials(login, password) {
+      document.getElementById('login-username').value = login;
+      document.getElementById('login-password').value = password;
+      document.getElementById('login-error').classList.add('hidden');
+      showToast(`"${login}" login va paroli kiritildi — endi "Tizimga Kirish"ni bosing`, 'info');
+    }
+
+    function handleLoginSubmit(e) {
+      e.preventDefault();
+      const login = document.getElementById('login-username').value.trim().toLowerCase();
+      const pass = document.getElementById('login-password').value.trim();
+      const errBox = document.getElementById('login-error');
+
+      const found = state.employees.find(emp => emp.login.toLowerCase() === login && emp.password === pass);
+      if (!found) {
+        errBox.classList.remove('hidden');
+        return;
+      }
+      errBox.classList.add('hidden');
+      authenticateUser(found.id);
+    }
+
+    function authenticateUser(empId) {
+      const user = state.employees.find(e => e.id === empId);
+      if (!user) return;
+      state.currentUserId = user.id;
+      const cfg = ROLE_CONFIG[user.role];
+      state.activeTab = cfg.defaultTab;
+      saveState();
+
+      document.getElementById('login-screen').classList.add('hidden');
+      document.getElementById('app-shell').classList.remove('hidden');
+
+      // MANDATORY FACE ID LOCK GATE CHECK:
+      // Non-admin employees MUST pass Face ID if they are not currently 'checked_in'
+      if (user.role !== 'ADMIN' && user.faceStatus !== 'checked_in') {
+        switchTab(cfg.defaultTab); // Render locked background workspace
+        openMandatoryFaceIDGate('CHECK_IN');
+      } else {
+        closeFaceIDGate();
+        showToast(`Xush kelibsiz, ${user.name}! (${cfg.label})`, 'info');
+        switchTab(cfg.defaultTab);
+      }
+    }
+
+    function logoutUser() {
+      stopGateCamera();
+      state.currentUserId = null;
+      saveState();
+      document.getElementById('faceid-lock-gate').classList.add('hidden');
+      document.getElementById('faceid-lock-gate').classList.remove('flex');
+      document.getElementById('app-shell').classList.add('hidden');
+      document.getElementById('login-screen').classList.remove('hidden');
+      document.getElementById('login-username').value = '';
+      document.getElementById('login-password').value = '';
+      renderLoginScreen();
+    }
+
+    // =========================================================================
+    // 2. MANDATORY FACE ID LOCK GATE & AUTOMATIC CAMERA FACE DETECTION
+    // =========================================================================
+    function openMandatoryFaceIDGate(mode = 'CHECK_IN') {
+      const user = getCurrentUser();
+      if (!user) return;
+
+      gateMode = mode;
+      gateScanProgress = 0;
+      gateLockedCompleted = false;
+
+      const gate = document.getElementById('faceid-lock-gate');
+      const cfg = ROLE_CONFIG[user.role];
+
+      document.getElementById('gate-user-title').textContent = `${user.name} (${cfg.label})`;
+      const frame = document.getElementById('gate-scanner-frame');
+      const laser = document.getElementById('gate-laser-line');
+      const detectBadge = document.getElementById('gate-detect-badge');
+
+      // Reset visual styles to Locked / Scanning state
+      frame.className = 'relative w-64 h-64 sm:w-72 sm:h-72 rounded-full overflow-hidden bg-slate-950 border-4 border-rose-500/80 shadow-[0_0_45px_rgba(244,63,94,0.25)] flex items-center justify-center transition-all duration-300';
+      laser.className = 'absolute left-6 right-6 h-0.5 bg-rose-400 shadow-[0_0_15px_#fb7185] animate-scan pointer-events-none';
+      detectBadge.className = 'absolute bottom-3 px-3 py-1 rounded-full bg-slate-900/90 border border-slate-700 text-[11px] font-extrabold text-amber-400';
+      detectBadge.textContent = 'Yuz qidirilmoqda...';
+
+      if (mode === 'CHECK_IN') {
+        document.getElementById('gate-mode-label').textContent = 'PANEL QULFLANGAN — FACE ID SHART';
+        document.getElementById('gate-mode-label').className = 'text-[11px] font-extrabold uppercase tracking-wider text-rose-400 block';
+        document.getElementById('gate-warning-banner').className = 'mb-5 p-3.5 rounded-2xl bg-rose-950/60 border border-rose-800/70 text-xs text-rose-200 flex items-start gap-2.5';
+        document.getElementById('gate-warning-text').innerHTML = user.faceStatus === 'checked_out'
+          ? 'Siz bugun <strong>ishdan chiqqansiz</strong>. Qayta ishlash uchun yana <strong>Face ID</strong> tasdig\'idan o\'ting!'
+          : 'Yuzingiz kamerada ko\'rinmaguncha <strong>hech bir funksiya ishlamaydi</strong>. 1 marta Face ID o\'ting!';
+        document.getElementById('gate-status-main').textContent = 'Ishga kirish uchun kameraga qarang';
+        document.getElementById('gate-status-sub').textContent = 'Yuz aniqlanishi bilan panel avtomatik ochiladi.';
+      } else {
+        document.getElementById('gate-mode-label').textContent = 'FACE ID — ISHDAN CHIQISH (CHECK-OUT)';
+        document.getElementById('gate-mode-label').className = 'text-[11px] font-extrabold uppercase tracking-wider text-amber-400 block';
+        document.getElementById('gate-warning-banner').className = 'mb-5 p-3.5 rounded-2xl bg-amber-950/60 border border-amber-800/70 text-xs text-amber-200 flex items-start gap-2.5';
+        document.getElementById('gate-warning-text').innerHTML = 'Ish kunini yakunlash uchun yuzingizni kameraga ko\'rsating — <strong>Ishdan chiqdi</strong> vaqti yoziladi va panel qulflanadi.';
+        document.getElementById('gate-status-main').textContent = 'Ishdan chiqish uchun kameraga qarang';
+        document.getElementById('gate-status-sub').textContent = 'Tasdiqlangach ish vaqtingiz yopiladi.';
+      }
+
+      gate.classList.remove('hidden');
+      gate.classList.add('flex');
+      lucide.createIcons();
+
+      // Automatically attempt to start real webcam
+      startGateCamera();
+    }
+
+    function openFaceIDCheckoutGate() {
+      openMandatoryFaceIDGate('CHECK_OUT');
+    }
+
+    function closeFaceIDGate() {
+      stopGateCamera();
+      const gate = document.getElementById('faceid-lock-gate');
+      gate.classList.add('hidden');
+      gate.classList.remove('flex');
+    }
+
+    async function startGateCamera() {
+      stopGateCamera();
+      const video = document.getElementById('gate-webcam-video');
+      const fallback = document.getElementById('gate-camera-fallback');
+      const fallbackMsg = document.getElementById('gate-fallback-msg');
+
+      video.classList.add('hidden');
+      fallback.classList.remove('hidden');
+      fallbackMsg.textContent = 'Kamera ulanmoqda...';
+
+      try {
+        gateStream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: 'user', width: { ideal: 480 }, height: { ideal: 480 } },
+          audio: false
+        });
+        video.srcObject = gateStream;
+        await video.play();
+
+        video.classList.remove('hidden');
+        fallback.classList.add('hidden');
+
+        // Start real-time frame analysis to detect human face / skin-tone & movement in center oval
+        startRealCameraFaceAnalysis(video);
+      } catch (err) {
+        fallbackMsg.textContent = 'Brauzer kamerani blokladi yoki kamera topilmadi';
+        document.getElementById('gate-detect-badge').textContent = 'Pastdagi tugma orqali tasdiqlang';
+      }
+    }
+
+    function stopGateCamera() {
+      if (gateDetectTimer) {
+        clearInterval(gateDetectTimer);
+        gateDetectTimer = null;
+      }
+      if (gateStream) {
+        gateStream.getTracks().forEach(track => track.stop());
+        gateStream = null;
+      }
+    }
+
+    // Analyzes center region of webcam video for skin-tone / facial presence
+    function startRealCameraFaceAnalysis(videoEl) {
+      const canvas = document.getElementById('gate-analysis-canvas');
+      const ctx = canvas.getContext('2d', { willReadFrequently: true });
+      let prevSample = null;
+      gateScanProgress = 0;
+
+      gateDetectTimer = setInterval(() => {
+        if (gateLockedCompleted || !gateStream || videoEl.readyState < 2) return;
+
+        ctx.drawImage(videoEl, 0, 0, canvas.width, canvas.height);
+        // Sample center oval box (x: 24..72, y: 18..78)
+        const imgData = ctx.getImageData(24, 18, 48, 60).data;
+
+        let skinPixels = 0;
+        let totalPixels = 48 * 60;
+        let brightnessSum = 0;
+        let diffSum = 0;
+
+        for (let i = 0; i < imgData.length; i += 4) {
+          const r = imgData[i];
+          const g = imgData[i + 1];
+          const b = imgData[i + 2];
+          brightnessSum += (r + g + b) / 3;
+
+          // Broad RGB skin-tone heuristic (works across lighting conditions)
+          if (r > 60 && g > 35 && b > 20 && r > g && r > b && Math.abs(r - g) > 10) {
+            skinPixels++;
+          }
+          if (prevSample) {
+            diffSum += Math.abs(r - prevSample[i]);
+          }
+        }
+        prevSample = new Uint8ClampedArray(imgData);
+
+        const skinRatio = skinPixels / totalPixels;
+        const avgBrightness = brightnessSum / totalPixels;
+        const badge = document.getElementById('gate-detect-badge');
+
+        // Face detected in camera frame (valid lighting + facial skin region or active presence)
+        if (avgBrightness > 25 && (skinRatio > 0.14 || diffSum / totalPixels > 3.5)) {
+          gateScanProgress = Math.min(100, gateScanProgress + 25);
+          badge.className = 'absolute bottom-3 px-3 py-1 rounded-full bg-emerald-950/90 border border-emerald-500 text-[11px] font-extrabold text-emerald-300';
+          badge.textContent = `Yuz aniqlandi: ${gateScanProgress}%`;
+
+          if (gateScanProgress >= 100) {
+            completeFaceIDVerification('Kamera orqali');
+          }
+        } else {
+          gateScanProgress = Math.max(0, gateScanProgress - 10);
+          badge.className = 'absolute bottom-3 px-3 py-1 rounded-full bg-slate-900/90 border border-slate-700 text-[11px] font-extrabold text-amber-400';
+          badge.textContent = 'Yuzingizni markazga tuting...';
+        }
+      }, 220);
+    }
+
+    function triggerVirtualFaceRecognition() {
+      if (gateLockedCompleted) return;
+      const badge = document.getElementById('gate-detect-badge');
+      badge.className = 'absolute bottom-3 px-3 py-1 rounded-full bg-emerald-950/90 border border-emerald-500 text-[11px] font-extrabold text-emerald-300';
+      badge.textContent = 'Skanerlanmoqda: 50%...';
+
+      setTimeout(() => {
+        badge.textContent = 'Yuz aniqlandi: 100%';
+        completeFaceIDVerification('Biometrik terminal');
+      }, 450);
+    }
+
+    function completeFaceIDVerification(sourceLabel) {
+      if (gateLockedCompleted) return;
+      gateLockedCompleted = true;
+      stopGateCamera();
+
+      const user = getCurrentUser();
+      if (!user) return;
+      const nowFull = getNowFullTime();
+
+      // Update UI to Emerald Verified state
+      const frame = document.getElementById('gate-scanner-frame');
+      const laser = document.getElementById('gate-laser-line');
+      frame.className = 'relative w-64 h-64 sm:w-72 sm:h-72 rounded-full overflow-hidden bg-emerald-950 border-4 border-emerald-400 shadow-[0_0_50px_rgba(16,185,129,0.5)] flex items-center justify-center transition-all duration-300';
+      laser.className = 'hidden';
+
+      playConfirmationChime();
+
+      if (gateMode === 'CHECK_IN') {
+        user.faceStatus = 'checked_in';
+        user.checkIn = nowFull;
+        user.checkOut = '—';
+        user.workedDays += 1;
+        saveState();
+
+        document.getElementById('gate-status-main').innerHTML = `<span class="text-emerald-400">✅ Yuz tasdiqlandi! Ishga kirdi (${nowFull})</span>`;
+        document.getElementById('gate-status-sub').textContent = 'Panel qulfi ochildi — endi barcha bo\'limlaringiz ishlaydi!';
+        addActivity(`${user.name} Face ID orqali ishga kirdi (${nowFull})`, 'Face ID');
+
+        setTimeout(() => {
+          closeFaceIDGate();
+          showToast(`Face ID tasdiqlandi! Ishga kirish: ${nowFull}`, 'success');
+          switchTab(ROLE_CONFIG[user.role].defaultTab);
+        }, 950);
+      } else {
+        user.faceStatus = 'checked_out';
+        user.checkOut = nowFull;
+        saveState();
+
+        document.getElementById('gate-status-main').innerHTML = `<span class="text-amber-400">👋 Yuz tasdiqlandi! Ishdan chiqdi (${nowFull})</span>`;
+        document.getElementById('gate-status-sub').textContent = 'Ish kuni yakunlandi va panel xavfsiz qulflandi.';
+        addActivity(`${user.name} Face ID orqali ishdan chiqdi (${nowFull})`, 'Face ID');
+
+        setTimeout(() => {
+          showToast(`${user.name} ishdan chiqdi (${nowFull}). Panel qulflandi!`, 'warning');
+          // Keep gate locked in 'checked_out' state so nothing works until next Face ID check-in
+          openMandatoryFaceIDGate('CHECK_IN');
+          renderAll();
+        }, 1100);
+      }
+    }
+
+    // =========================================================================
+    // 3. STRICT ROLE-BASED NAVIGATION & RENDERING
+    // =========================================================================
+    function switchTab(tabId) {
+      const user = getCurrentUser();
+      if (!user) return;
+
+      // Guard: Non-admin employee CANNOT interact if not checked_in
+      if (user.role !== 'ADMIN' && user.faceStatus !== 'checked_in') {
+        openMandatoryFaceIDGate('CHECK_IN');
+        return;
+      }
+
+      const allowedTabs = ROLE_CONFIG[user.role].menus.map(m => m.id);
+      if (!allowedTabs.includes(tabId)) {
+        tabId = ROLE_CONFIG[user.role].defaultTab;
+      }
+
+      state.activeTab = tabId;
+      saveState();
+
+      document.querySelectorAll('.tab-section').forEach(sec => sec.classList.add('hidden'));
+      const activeSection = document.getElementById(`tab-${tabId}`);
+      if (activeSection) activeSection.classList.remove('hidden');
+
+      document.getElementById('page-title').textContent = TAB_META[tabId]?.title || '';
+      document.getElementById('page-subtitle').textContent = TAB_META[tabId]?.sub || '';
+
+      const sidebar = document.getElementById('sidebar');
+      if (!sidebar.classList.contains('-translate-x-full') && window.innerWidth < 1024) {
+        toggleMobileSidebar();
+      }
+
+      renderAll();
+      if (user.role === 'ADMIN' && tabId === 'dashboard') {
+        renderChart();
+      }
+    }
+
+    function renderSidebarForRole(user) {
+      const cfg = ROLE_CONFIG[user.role];
+
+      document.getElementById('mobile-user-name').textContent = user.name;
+      document.getElementById('mobile-user-role').textContent = `${cfg.label} • Face ID ✓`;
+      document.getElementById('sidebar-role-badge').className = `px-2.5 py-0.5 rounded-full text-[11px] font-extrabold uppercase tracking-wider ${cfg.badgeClass}`;
+      document.getElementById('sidebar-role-badge').textContent = cfg.label;
+      document.getElementById('sidebar-user-name').textContent = user.name;
+      document.getElementById('sidebar-checkin-time').textContent = `Ishga kirdi: ${user.checkIn}`;
+
+      // Hide checkout button for Admin if desired, or keep available
+      const checkoutBtns = [document.getElementById('sidebar-checkout-btn'), document.getElementById('topbar-checkout-btn')];
+      checkoutBtns.forEach(btn => {
+        if (!btn) return;
+        if (user.role === 'ADMIN') btn.classList.add('hidden');
+        else btn.classList.remove('hidden');
+      });
+
+      const navMenu = document.getElementById('nav-menu');
+      navMenu.innerHTML = cfg.menus.map(item => {
+        const isActive = state.activeTab === item.id;
+        const badgeCount = item.badgeFn ? item.badgeFn(state) : 0;
+        const activeClasses = isActive
+          ? 'bg-slate-900 dark:bg-indigo-600 text-white shadow-md'
+          : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800';
+
+        return `
+          <button onclick="switchTab('${item.id}')" class="w-full flex items-center justify-between px-4 py-3 rounded-xl text-sm font-bold transition-all ${activeClasses}">
+            <div class="flex items-center gap-3">
+              <i data-lucide="${item.icon}" class="w-5 h-5"></i>
+              <span>${item.label}</span>
+            </div>
+            ${badgeCount > 0 ? `<span class="px-2 py-0.5 text-xs font-extrabold rounded-full bg-rose-500 text-white">${badgeCount}</span>` : ''}
+          </button>
+        `;
+      }).join('');
+
+      const metricBox = document.getElementById('sidebar-role-metric');
+      const storeSalesTotal = state.storeSalesCash + state.storeSalesCard + state.storeSalesNasiya;
+      if (user.role === 'ADMIN') {
+        const totalIncome = storeSalesTotal + state.kitchenSalesTotal;
+        const totalAdvances = state.employees.reduce((s, e) => s + e.advance, 0);
+        const netCash = totalIncome - state.storeExpensesTotal - totalAdvances;
+        metricBox.innerHTML = `
+          <span class="text-[11px] font-bold text-slate-500 block">Kassadagi Sof Pul</span>
+          <span class="text-base font-extrabold text-indigo-600 dark:text-indigo-400">${formatMoney(netCash)}</span>
+        `;
+      } else if (user.role === 'CASHIER') {
+        metricBox.innerHTML = `
+          <span class="text-[11px] font-bold text-slate-500 block">Bugungi Magazin Kassasi</span>
+          <span class="text-base font-extrabold text-emerald-600 dark:text-emerald-400">${formatMoney(storeSalesTotal)}</span>
+        `;
+      } else if (user.role === 'WAREHOUSE') {
+        const totalSklad = state.products.reduce((s, p) => s + p.warehouseQty, 0);
+        metricBox.innerHTML = `
+          <span class="text-[11px] font-bold text-slate-500 block">Skladdagi Umumiy Qoldiq</span>
+          <span class="text-base font-extrabold text-amber-600 dark:text-amber-400">${totalSklad} birlik tovar</span>
+        `;
+      } else if (user.role === 'CHEF') {
+        const activeOrders = state.kitchenOrders.filter(o => o.status !== 'READY').length;
+        metricBox.innerHTML = `
+          <span class="text-[11px] font-bold text-slate-500 block">Oshxonadagi Faol Buyurtma</span>
+          <span class="text-base font-extrabold text-rose-600 dark:text-rose-400">${activeOrders} ta buyurtma</span>
+        `;
+      }
+    }
+
+    function renderAll() {
+      const user = getCurrentUser();
+      if (!user) return;
+
+      renderSidebarForRole(user);
+
+      const storeSalesTotal = state.storeSalesCash + state.storeSalesCard + state.storeSalesNasiya;
+      const totalIncome = storeSalesTotal + state.kitchenSalesTotal;
+      const totalAdvances = state.employees.reduce((sum, e) => sum + e.advance, 0);
+      const netCash = totalIncome - state.storeExpensesTotal - totalAdvances;
+      const warehouseValue = state.products.reduce((sum, p) => sum + (p.warehouseQty + p.storeQty + p.kitchenQty) * p.price, 0);
+      const activeStaff = state.employees.filter(e => e.faceStatus === 'checked_in').length;
+
+      if (user.role === 'ADMIN') {
+        document.getElementById('kpi-total-sales').textContent = formatMoney(totalIncome);
+        document.getElementById('kpi-sales-breakdown').textContent = `Magazin: ${(storeSalesTotal / 1e6).toFixed(2)} mln | Oshxona: ${(state.kitchenSalesTotal / 1e6).toFixed(2)} mln`;
+        document.getElementById('kpi-cash-balance').textContent = formatMoney(netCash);
+        document.getElementById('kpi-warehouse-value').textContent = formatMoney(warehouseValue);
+        document.getElementById('kpi-active-staff').textContent = `${activeStaff} / ${state.employees.length} xodim`;
+
+        renderTopSelling();
+        renderActivityLog();
+        renderAccounting(totalIncome, totalAdvances + state.storeExpensesTotal, netCash);
+        renderEmployees();
+      }
+
+      if (user.role === 'CASHIER' || user.role === 'ADMIN') {
+        renderPOSProducts();
+        renderPOSCart();
+        renderStoreReport(storeSalesTotal);
+      }
+
+      if (user.role === 'WAREHOUSE' || user.role === 'ADMIN') {
+        renderWarehouse();
+      }
+
+      if (user.role === 'CHEF' || user.role === 'ADMIN') {
+        renderKitchen();
+        renderKitchenStock();
+      }
+
+      renderFaceIDJournal(user);
+      lucide.createIcons();
+    }
+
+    function renderTopSelling() {
+      const sorted = [...state.products].sort((a, b) => b.soldQty - a.soldQty).slice(0, 4);
+      document.getElementById('top-selling-list').innerHTML = sorted.map((p, idx) => `
+        <div class="flex items-center justify-between p-3 rounded-xl bg-slate-50 dark:bg-slate-800/70">
+          <div class="flex items-center gap-3">
+            <span class="w-6 h-6 rounded-lg bg-indigo-600 text-white text-xs font-extrabold flex items-center justify-center">${idx + 1}</span>
+            <div>
+              <p class="text-sm font-bold">${p.name}</p>
+              <p class="text-xs text-slate-500">${formatMoney(p.price)}</p>
+            </div>
+          </div>
+          <span class="text-xs font-extrabold px-2.5 py-1 rounded-lg bg-emerald-100 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-400">
+            ${p.soldQty} ${p.unit}
+          </span>
+        </div>
+      `).join('');
+    }
+
+    function renderActivityLog() {
+      document.getElementById('activity-log-list').innerHTML = state.activityLogs.map(log => `
+        <div class="flex items-center justify-between gap-3 p-3 rounded-xl bg-slate-50 dark:bg-slate-800/50 text-xs">
+          <div class="flex items-center gap-3">
+            <span class="font-mono font-bold text-slate-400">${log.time}</span>
+            <span class="font-medium text-slate-800 dark:text-slate-200">${log.text}</span>
+          </div>
+          <span class="px-2.5 py-0.5 rounded-full font-bold bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-300 shrink-0">${log.badge}</span>
+        </div>
+      `).join('');
+    }
+
+    // --- POS TERMINAL ---
+    function renderPOSProducts() {
+      const query = (document.getElementById('pos-search')?.value || '').toLowerCase();
+      const filtered = state.products.filter(p => p.name.toLowerCase().includes(query) || p.barcode.includes(query));
+      document.getElementById('pos-products-grid').innerHTML = filtered.map(p => {
+        const outOfStock = p.storeQty <= 0;
+        return `
+          <div onclick="${outOfStock ? '' : `addToPOSCart(${p.id})`}" class="p-4 rounded-2xl bg-white dark:bg-slate-900 border ${outOfStock ? 'border-rose-200 dark:border-rose-900/50 opacity-60 cursor-not-allowed' : 'border-slate-200/80 dark:border-slate-800 hover:border-emerald-500 cursor-pointer active:scale-[0.98]'} shadow-sm transition flex flex-col justify-between">
+            <div>
+              <div class="flex items-center justify-between text-[11px] font-semibold text-slate-400 mb-1">
+                <span>#${p.barcode}</span>
+                <span class="${p.storeQty <= 5 ? 'text-rose-500 font-bold' : 'text-emerald-600 dark:text-emerald-400'}">
+                  Qoldiq: ${p.storeQty} ${p.unit}
+                </span>
+              </div>
+              <h4 class="font-bold text-sm leading-snug mb-3">${p.name}</h4>
+            </div>
+            <div class="flex items-center justify-between pt-2 border-t border-slate-100 dark:border-slate-800">
+              <span class="font-extrabold text-sm text-emerald-600 dark:text-emerald-400">${formatMoney(p.price)}</span>
+              <span class="w-7 h-7 rounded-lg bg-emerald-50 dark:bg-emerald-950 text-emerald-600 flex items-center justify-center font-bold">+</span>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function addToPOSCart(productId) {
+      const product = state.products.find(p => p.id === productId);
+      if (!product || product.storeQty <= 0) return;
+
+      const existing = state.posCart.find(item => item.productId === productId);
+      if (existing) {
+        if (existing.qty >= product.storeQty) {
+          showToast(`Do'konda faqat ${product.storeQty} ${product.unit} qolgan!`, 'warning');
+          return;
+        }
+        existing.qty += 1;
+      } else {
+        state.posCart.push({ productId: product.id, name: product.name, price: product.price, qty: 1 });
+      }
+      saveState();
+      renderPOSCart();
+    }
+
+    function updateCartQty(productId, delta) {
+      const idx = state.posCart.findIndex(i => i.productId === productId);
+      if (idx === -1) return;
+      const product = state.products.find(p => p.id === productId);
+      const newQty = state.posCart[idx].qty + delta;
+
+      if (newQty <= 0) {
+        state.posCart.splice(idx, 1);
+      } else if (newQty <= product.storeQty) {
+        state.posCart[idx].qty = newQty;
+      } else {
+        showToast(`Do'kon vitrinasida ${product.storeQty} ${product.unit} bor!`, 'warning');
+      }
+      saveState();
+      renderPOSCart();
+    }
+
+    function clearPOSCart() {
+      state.posCart = [];
+      saveState();
+      renderPOSCart();
+    }
+
+    function selectPaymentMethod(method) {
+      state.paymentMethod = method;
+      document.querySelectorAll('.pay-method-btn').forEach(btn => {
+        if (btn.textContent.includes(method)) {
+          btn.className = 'pay-method-btn py-2 rounded-xl text-xs font-bold border border-emerald-600 bg-emerald-600 text-white';
+        } else {
+          btn.className = 'pay-method-btn py-2 rounded-xl text-xs font-bold border border-slate-200 dark:border-slate-700';
+        }
+      });
+    }
+
+    function renderPOSCart() {
+      const container = document.getElementById('pos-cart-items');
+      const discountPct = Math.min(50, Math.max(0, Number(document.getElementById('pos-discount')?.value || 0)));
+
+      if (state.posCart.length === 0) {
+        container.innerHTML = `<div class="text-center py-8 text-xs text-slate-400">Chek bo'sh. Tovarlarni tanlang.</div>`;
+        document.getElementById('pos-total-items').textContent = '0 ta';
+        document.getElementById('pos-total-amount').textContent = "0 so'm";
+        return;
+      }
+
+      let totalItems = 0;
+      let rawTotal = 0;
+
+      container.innerHTML = state.posCart.map(item => {
+        const sub = item.price * item.qty;
+        totalItems += item.qty;
+        rawTotal += sub;
+        return `
+          <div class="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/70">
+            <div class="min-w-0 flex-1">
+              <p class="text-xs font-bold truncate">${item.name}</p>
+              <p class="text-[11px] text-slate-500">${formatMoney(item.price)} × ${item.qty} = <strong class="text-slate-800 dark:text-slate-200">${formatMoney(sub)}</strong></p>
+            </div>
+            <div class="flex items-center gap-1.5">
+              <button onclick="updateCartQty(${item.productId}, -1)" class="w-6 h-6 rounded-lg bg-white dark:bg-slate-700 border border-slate-200 dark:border-slate-600 font-bold text-xs">-</button>
+              <span class="text-xs font-extrabold w-5 text-center">${item.qty}</span>
+              <button onclick="updateCartQty(${item.productId}, 1)" class="w-6 h-6 rounded-lg bg-emerald-600 text-white font-bold text-xs">+</button>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      const finalAmount = rawTotal * (1 - discountPct / 100);
+      document.getElementById('pos-total-items').textContent = `${totalItems} ta`;
+      document.getElementById('pos-total-amount').textContent = formatMoney(finalAmount);
+    }
+
+    function completePOSSale() {
+      if (state.posCart.length === 0) {
+        showToast("Savat bo'sh! Avval tovar tanlang.", 'warning');
+        return;
+      }
+
+      const discountPct = Math.min(50, Math.max(0, Number(document.getElementById('pos-discount')?.value || 0)));
+      let rawTotal = 0;
+      const receiptLines = [];
+
+      state.posCart.forEach(item => {
+        const prod = state.products.find(p => p.id === item.productId);
+        if (prod) {
+          prod.storeQty = Math.max(0, prod.storeQty - item.qty);
+          prod.soldQty += item.qty;
+        }
+        const sub = item.price * item.qty;
+        rawTotal += sub;
+        receiptLines.push(`
+          <div class="flex justify-between">
+            <span>${item.name} (${item.qty}x)</span>
+            <span class="font-bold">${formatMoney(sub)}</span>
+          </div>
+        `);
+      });
+
+      const finalTotal = Math.round(rawTotal * (1 - discountPct / 100));
+      if (state.paymentMethod === 'Naqd') state.storeSalesCash += finalTotal;
+      else if (state.paymentMethod === 'Karta') state.storeSalesCard += finalTotal;
+      else state.storeSalesNasiya += finalTotal;
+
+      const user = getCurrentUser();
+      addActivity(`${user.name} (Kassa): ${formatMoney(finalTotal)} (${state.paymentMethod})`, 'Kassa');
+
+      document.getElementById('receipt-meta').textContent = `Chek #${Math.floor(1000 + Math.random() * 9000)} • Kassir: ${user.name}`;
+      document.getElementById('receipt-items-list').innerHTML = receiptLines.join('');
+      document.getElementById('receipt-total').textContent = formatMoney(finalTotal);
+      document.getElementById('receipt-method').textContent = state.paymentMethod;
+      document.getElementById('modal-receipt').classList.remove('hidden');
+      document.getElementById('modal-receipt').classList.add('flex');
+
+      state.posCart = [];
+      saveState();
+      showToast(`Savdo yakunlandi! +${formatMoney(finalTotal)}`);
+      renderAll();
+    }
+
+    // --- CASHIER STORE REPORT ---
+    function renderStoreReport(storeSalesTotal) {
+      document.getElementById('cashier-rep-total').textContent = formatMoney(storeSalesTotal);
+      document.getElementById('cashier-rep-methods').textContent = `Naqd: ${(state.storeSalesCash / 1e6).toFixed(2)}m | Karta: ${(state.storeSalesCard / 1e6).toFixed(2)}m | Nasiya: ${(state.storeSalesNasiya / 1e6).toFixed(2)}m`;
+      const totalStoreItems = state.products.reduce((s, p) => s + p.storeQty, 0);
+      document.getElementById('cashier-rep-items').textContent = `${totalStoreItems} birlik`;
+
+      document.getElementById('store-inventory-tbody').innerHTML = state.products.map(p => `
+        <tr class="hover:bg-slate-50/80 dark:hover:bg-slate-800/40">
+          <td class="py-3.5 px-4 font-bold">${p.name}</td>
+          <td class="py-3.5 px-4 font-semibold">${formatMoney(p.price)}</td>
+          <td class="py-3.5 px-4 text-slate-500">${p.soldQty} ${p.unit}</td>
+          <td class="py-3.5 px-4 font-extrabold text-emerald-600">${p.storeQty} ${p.unit}</td>
+          <td class="py-3.5 px-4">
+            ${p.storeQty <= 5
+              ? '<span class="px-2.5 py-1 rounded-full text-xs font-bold bg-rose-100 dark:bg-rose-950 text-rose-600">Skladdan so\'rang!</span>'
+              : '<span class="px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-100 dark:bg-emerald-950 text-emerald-600">Sotuvda bor</span>'}
+          </td>
+        </tr>
+      `).join('');
+    }
+
+    // --- KITCHEN (KDS) ---
+    function renderKitchen() {
+      document.getElementById('kitchen-menu-buttons').innerHTML = state.kitchenDishes.map(dish => `
+        <button onclick="sendKitchenOrder('${dish.id}')" class="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800 hover:bg-rose-50 dark:hover:bg-rose-950/40 border border-slate-200 dark:border-slate-700 hover:border-rose-500 text-left transition flex items-center justify-between group">
+          <div>
+            <p class="font-bold text-sm group-hover:text-rose-600">${dish.name}</p>
+            <p class="text-xs font-semibold text-slate-500 mt-0.5">${formatMoney(dish.price)}</p>
+          </div>
+          <span class="w-8 h-8 rounded-xl bg-rose-600 text-white flex items-center justify-center font-bold shadow-sm">+1</span>
+        </button>
+      `).join('');
+
+      const pending = state.kitchenOrders.filter(o => o.status === 'PENDING');
+      const cooking = state.kitchenOrders.filter(o => o.status === 'COOKING');
+      const ready = state.kitchenOrders.filter(o => o.status === 'READY');
+
+      document.getElementById('kds-count-pending').textContent = pending.length;
+      document.getElementById('kds-count-cooking').textContent = cooking.length;
+      document.getElementById('kds-count-ready').textContent = ready.length;
+
+      const renderOrderCard = (order, nextActionLabel, nextStatus, btnColor) => `
+        <div class="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm space-y-3">
+          <div class="flex items-center justify-between">
+            <span class="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-xs font-extrabold">${order.table}</span>
+            <span class="text-xs font-mono text-slate-400">#${order.id} • ${order.time}</span>
+          </div>
+          <div>
+            <h4 class="font-bold text-sm">${order.dishName}</h4>
+            <p class="text-xs text-slate-500 mt-0.5">Miqdor: <strong>${order.qty} porsiya</strong> • ${formatMoney(order.total)}</p>
+          </div>
+          ${nextStatus ? `
+            <button onclick="advanceKitchenOrder(${order.id}, '${nextStatus}')" class="w-full py-2 rounded-xl ${btnColor} text-white text-xs font-bold transition">
+              ${nextActionLabel}
+            </button>
+          ` : `
+            <div class="text-center py-1.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 text-xs font-bold">
+              ✓ Tayyor Bo'ldi
+            </div>
+          `}
+        </div>
+      `;
+
+      document.getElementById('kds-col-pending').innerHTML = pending.length
+        ? pending.map(o => renderOrderCard(o, '🔥 Tayyorlashni Boshlash', 'COOKING', 'bg-amber-500 hover:bg-amber-600')).join('')
+        : '<p class="text-xs text-slate-400 text-center py-6">Yangi buyurtmalar yo\'q</p>';
+
+      document.getElementById('kds-col-cooking').innerHTML = cooking.length
+        ? cooking.map(o => renderOrderCard(o, '✅ Tayyor Bo\'ldi (Yakunlash)', 'READY', 'bg-emerald-600 hover:bg-emerald-700')).join('')
+        : '<p class="text-xs text-slate-400 text-center py-6">Hozir pishirilayotgan taom yo\'q</p>';
+
+      document.getElementById('kds-col-ready').innerHTML = ready.length
+        ? ready.map(o => renderOrderCard(o, '', null, '')).join('')
+        : '<p class="text-xs text-slate-400 text-center py-6">Tayyor buyurtmalar ro\'yxati</p>';
+    }
+
+    function sendKitchenOrder(dishId) {
+      const dish = state.kitchenDishes.find(d => d.id === dishId);
+      const table = document.getElementById('kitchen-table-select').value;
+      state.kitchenOrders.unshift({
+        id: Math.floor(500 + Math.random() * 499),
+        table,
+        dishName: dish.name,
+        qty: 1,
+        total: dish.price,
+        status: 'PENDING',
+        time: getNowShortTime(),
+        ingredientId: dish.ingredientId,
+        ingredientUse: dish.ingredientUse
+      });
+      addActivity(`Oshxonaga buyurtma: ${table} — ${dish.name}`, 'Oshxona');
+      saveState();
+      showToast(`Buyurtma qabul qilindi: ${dish.name} (${table})`, 'info');
+      renderAll();
+    }
+
+    function advanceKitchenOrder(orderId, nextStatus) {
+      const order = state.kitchenOrders.find(o => o.id === orderId);
+      if (!order) return;
+      order.status = nextStatus;
+
+      if (nextStatus === 'READY') {
+        state.kitchenSalesTotal += order.total;
+        const rawProd = state.products.find(p => p.id === order.ingredientId);
+        if (rawProd) {
+          rawProd.kitchenQty = Math.max(0, +(rawProd.kitchenQty - order.ingredientUse).toFixed(2));
+          rawProd.soldQty = +(rawProd.soldQty + order.ingredientUse).toFixed(2);
+        }
+        addActivity(`Taom tayyor: ${order.dishName} (+${formatMoney(order.total)})`, 'Oshxona');
+        showToast(`Taom tayyor! Masalliq oshxona omboridan yechildi.`);
+      } else {
+        showToast(`Tayyorlash boshlandi: ${order.dishName}`, 'info');
+      }
+      saveState();
+      renderAll();
+    }
+
+    function renderKitchenStock() {
+      document.getElementById('kitchen-stock-tbody').innerHTML = state.products.map(p => `
+        <tr class="hover:bg-slate-50/80 dark:hover:bg-slate-800/40">
+          <td class="py-3.5 px-4 font-bold">${p.name}</td>
+          <td class="py-3.5 px-4 font-extrabold text-amber-600">${p.kitchenQty} ${p.unit}</td>
+          <td class="py-3.5 px-4">
+            ${p.kitchenQty <= 5
+              ? '<span class="px-2.5 py-1 rounded-full text-xs font-bold bg-rose-100 dark:bg-rose-950 text-rose-600">Skladdan so\'rash kerak</span>'
+              : '<span class="px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-100 dark:bg-emerald-950 text-emerald-600">Yetarli</span>'}
+          </td>
+        </tr>
+      `).join('');
+    }
+
+    // --- WAREHOUSE ---
+    function renderWarehouse() {
+      document.getElementById('transfer-product').innerHTML = state.products
+        .map(p => `<option value="${p.id}">${p.name} (Skladda: ${p.warehouseQty} ${p.unit})</option>`)
+        .join('');
+
+      document.getElementById('warehouse-table-body').innerHTML = state.products.map(p => {
+        const isLow = p.warehouseQty < 20;
+        return `
+          <tr class="hover:bg-slate-50/80 dark:hover:bg-slate-800/40">
+            <td class="py-3.5 px-4 font-bold">${p.name}</td>
+            <td class="py-3.5 px-4 font-semibold">${formatMoney(p.price)}</td>
+            <td class="py-3.5 px-4 font-extrabold text-slate-900 dark:text-white">${p.warehouseQty} ${p.unit}</td>
+            <td class="py-3.5 px-4 font-bold text-emerald-600">${p.storeQty} ${p.unit}</td>
+            <td class="py-3.5 px-4 font-bold text-amber-600">${p.kitchenQty} ${p.unit}</td>
+            <td class="py-3.5 px-4">
+              ${isLow
+                ? '<span class="px-2.5 py-1 rounded-full text-xs font-bold bg-rose-100 dark:bg-rose-950 text-rose-600">Kam qoldi!</span>'
+                : '<span class="px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-100 dark:bg-emerald-950 text-emerald-600">Yetarli</span>'}
+            </td>
+          </tr>
+        `;
+      }).join('');
+
+      document.getElementById('transfer-history-list').innerHTML = state.transferHistory.map(t => `
+        <div class="flex items-center justify-between p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 text-xs">
+          <span><strong>${t.time}</strong> — <strong>${t.product}</strong> (${t.qty} birlik) → <span class="text-amber-600 font-bold">${t.to}</span></span>
+          <span class="text-slate-400">Mas'ul: ${t.by}</span>
+        </div>
+      `).join('');
+    }
+
+    function handleStockTransfer(e) {
+      e.preventDefault();
+      const prodId = Number(document.getElementById('transfer-product').value);
+      const dest = document.getElementById('transfer-destination').value;
+      const qty = Number(document.getElementById('transfer-qty').value);
+
+      const prod = state.products.find(p => p.id === prodId);
+      if (!prod || qty <= 0) return;
+
+      if (prod.warehouseQty < qty) {
+        showToast(`Xatolik! Skladda faqat ${prod.warehouseQty} ${prod.unit} bor.`, 'error');
+        return;
+      }
+
+      prod.warehouseQty -= qty;
+      const destLabel = dest === 'STORE' ? 'Magazin' : 'Oshxona';
+      if (dest === 'STORE') prod.storeQty += qty;
+      else prod.kitchenQty += qty;
+
+      const user = getCurrentUser();
+      state.transferHistory.unshift({
+        time: getNowShortTime(),
+        product: prod.name,
+        qty,
+        to: destLabel,
+        by: user.name
+      });
+
+      addActivity(`Skladdan ${destLabel}ga ${qty} ${prod.unit} ${prod.name} chiqarildi`, 'Ombor');
+      saveState();
+      showToast(`${prod.name} (${qty} ${prod.unit}) ${destLabel}ga o'tkazildi!`);
+      renderAll();
+    }
+
+    function openAddProductModal() {
+      document.getElementById('modal-add-product').classList.remove('hidden');
+      document.getElementById('modal-add-product').classList.add('flex');
+    }
+
+    function handleAddProduct(e) {
+      e.preventDefault();
+      const name = document.getElementById('prod-name').value.trim();
+      const price = Number(document.getElementById('prod-price').value);
+      const qty = Number(document.getElementById('prod-qty').value);
+
+      state.products.unshift({
+        id: Date.now(),
+        name,
+        barcode: String(Math.floor(478010 + Math.random() * 890)),
+        price,
+        warehouseQty: qty,
+        storeQty: 0,
+        kitchenQty: 0,
+        soldQty: 0,
+        unit: 'dona'
+      });
+
+      addActivity(`Skladga yangi kirim: ${name} (${qty} dona)`, 'Ombor');
+      saveState();
+      showToast(`"${name}" skladga qo'shildi!`);
+      closeModal('modal-add-product');
+      e.target.reset();
+      renderAll();
+    }
+
+    // --- FACE ID JOURNAL TABLE ---
+    function renderFaceIDJournal(currentUser) {
+      const visibleEmployees = currentUser.role === 'ADMIN'
+        ? state.employees
+        : state.employees.filter(e => e.id === currentUser.id);
+
+      document.getElementById('attendance-table-title').textContent = currentUser.role === 'ADMIN'
+        ? 'Barcha Xodimlar Face ID Davomat Jurnali'
+        : 'Mening Shaxsiy Face ID Davomatim';
+
+      document.getElementById('attendance-table-body').innerHTML = visibleEmployees.map(emp => {
+        let statusHtml = '<span class="px-2.5 py-1 rounded-full text-xs font-bold bg-rose-100 dark:bg-rose-950 text-rose-600">Face ID o\'tmagan</span>';
+        if (emp.faceStatus === 'checked_in') {
+          statusHtml = '<span class="px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-100 dark:bg-emerald-950 text-emerald-600">Ishda (Face ID ✓)</span>';
+        } else if (emp.faceStatus === 'checked_out') {
+          statusHtml = '<span class="px-2.5 py-1 rounded-full text-xs font-bold bg-amber-100 dark:bg-amber-950 text-amber-600">Ishdan chiqqan</span>';
+        }
+
+        return `
+          <tr class="hover:bg-slate-50/80 dark:hover:bg-slate-800/40">
+            <td class="py-3.5 px-4 font-bold">${emp.name}</td>
+            <td class="py-3.5 px-4 font-mono font-bold text-emerald-600">${emp.checkIn}</td>
+            <td class="py-3.5 px-4 font-mono text-slate-500">${emp.checkOut}</td>
+            <td class="py-3.5 px-4 font-bold">${emp.workedDays} kun</td>
+            <td class="py-3.5 px-4">${statusHtml}</td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    // --- ACCOUNTING & PAYROLL ---
+    function renderAccounting(totalIncome, totalExpenses, netCash) {
+      document.getElementById('acc-total-income').textContent = formatMoney(totalIncome);
+      document.getElementById('acc-total-expense').textContent = formatMoney(totalExpenses);
+      document.getElementById('acc-net-cash').textContent = formatMoney(netCash);
+
+      document.getElementById('payroll-table-body').innerHTML = state.employees.map(emp => {
+        const earned = (emp.salary / 26) * emp.workedDays;
+        const netPay = Math.max(0, earned - emp.advance);
+        const cfg = ROLE_CONFIG[emp.role];
+        return `
+          <tr class="hover:bg-slate-50/80 dark:hover:bg-slate-800/40">
+            <td class="py-3.5 px-4 font-bold">${emp.name} <span class="block text-[11px] font-normal text-slate-400">${cfg.label}</span></td>
+            <td class="py-3.5 px-4 font-semibold">${formatMoney(emp.salary)}</td>
+            <td class="py-3.5 px-4 font-bold text-emerald-600">${emp.workedDays} kun</td>
+            <td class="py-3.5 px-4 font-bold text-rose-500">${emp.absentDays} kun</td>
+            <td class="py-3.5 px-4 text-amber-600 font-semibold">${formatMoney(emp.advance)}</td>
+            <td class="py-3.5 px-4 font-extrabold text-base text-slate-900 dark:text-white">${formatMoney(netPay)}</td>
+            <td class="py-3.5 px-4">
+              <button onclick="quickAdvance(${emp.id})" class="px-3 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-indigo-600 hover:text-white text-xs font-bold transition">
+                +200k Avans
+              </button>
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function quickAdvance(empId) {
+      const emp = state.employees.find(e => e.id === empId);
+      if (!emp) return;
+      emp.advance += 200000;
+      addActivity(`${emp.name}ga 200,000 so'm avans berildi`, 'Buxgalteriya');
+      saveState();
+      showToast(`${emp.name}ga 200,000 so'm avans yozildi.`);
+      renderAll();
+    }
+
+    function openExpenseModal() {
+      document.getElementById('exp-emp-id').innerHTML = state.employees
+        .map(e => `<option value="${e.id}">${e.name} (${ROLE_CONFIG[e.role].label})</option>`)
+        .join('');
+      document.getElementById('modal-expense').classList.remove('hidden');
+      document.getElementById('modal-expense').classList.add('flex');
+    }
+
+    function toggleExpenseEmpSelect() {
+      const type = document.getElementById('exp-type').value;
+      document.getElementById('exp-emp-wrapper').style.display = type === 'ADVANCE' ? 'block' : 'none';
+    }
+
+    function handleAddExpense(e) {
+      e.preventDefault();
+      const type = document.getElementById('exp-type').value;
+      const amount = Number(document.getElementById('exp-amount').value);
+      const note = document.getElementById('exp-note').value.trim();
+
+      if (type === 'ADVANCE') {
+        const empId = Number(document.getElementById('exp-emp-id').value);
+        const emp = state.employees.find(x => x.id === empId);
+        if (emp) {
+          emp.advance += amount;
+          addActivity(`${emp.name}ga avans: ${formatMoney(amount)} (${note})`, 'Buxgalteriya');
+        }
+      } else {
+        state.storeExpensesTotal += amount;
+        addActivity(`Xarajat: ${formatMoney(amount)} — ${note}`, 'Buxgalteriya');
+      }
+
+      saveState();
+      showToast(`Moliya operatsiyasi saqlandi: -${formatMoney(amount)}`);
+      closeModal('modal-expense');
+      e.target.reset();
+      renderAll();
+    }
+
+    // --- ADMIN EMPLOYEES (HR) ---
+    function renderEmployees() {
+      document.getElementById('employees-table-body').innerHTML = state.employees.map(emp => {
+        const cfg = ROLE_CONFIG[emp.role];
+        const statusBadge = emp.faceStatus === 'checked_in'
+          ? '<span class="px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-100 dark:bg-emerald-950 text-emerald-600">Ishda (Face ID ✓)</span>'
+          : '<span class="px-2.5 py-1 rounded-full text-xs font-bold bg-amber-100 dark:bg-amber-950 text-amber-600">Face ID kutilmoqda</span>';
+        return `
+          <tr class="hover:bg-slate-50/80 dark:hover:bg-slate-800/40">
+            <td class="py-3.5 px-4 font-bold">${emp.name}</td>
+            <td class="py-3.5 px-4">
+              <span class="px-2.5 py-1 rounded-lg text-xs font-extrabold ${cfg.badgeClass}">${cfg.label}</span>
+            </td>
+            <td class="py-3.5 px-4 font-mono text-xs font-bold text-indigo-600 dark:text-indigo-400">${emp.login}</td>
+            <td class="py-3.5 px-4 font-mono text-xs text-slate-500">${emp.password}</td>
+            <td class="py-3.5 px-4 font-bold">${formatMoney(emp.salary)}</td>
+            <td class="py-3.5 px-4">${statusBadge}</td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function openAddEmployeeModal() {
+      document.getElementById('modal-add-employee').classList.remove('hidden');
+      document.getElementById('modal-add-employee').classList.add('flex');
+    }
+
+    function handleAddEmployee(e) {
+      e.preventDefault();
+      const name = document.getElementById('emp-name').value.trim();
+      const role = document.getElementById('emp-role').value;
+      const salary = Number(document.getElementById('emp-salary').value);
+      const login = document.getElementById('emp-login').value.trim();
+      const password = document.getElementById('emp-password').value.trim();
+
+      if (state.employees.some(x => x.login.toLowerCase() === login.toLowerCase())) {
+        showToast('Bu login band! Boshqa login yozing.', 'error');
+        return;
+      }
+
+      state.employees.push({
+        id: Date.now(),
+        name,
+        role,
+        login,
+        password,
+        salary,
+        workedDays: 0,
+        absentDays: 0,
+        advance: 0,
+        faceStatus: role === 'ADMIN' ? 'checked_in' : 'not_checked_in',
+        checkIn: role === 'ADMIN' ? getNowFullTime() : '—',
+        checkOut: '—'
+      });
+
+      addActivity(`Yangi xodim qo'shildi: ${name} (${ROLE_CONFIG[role].label})`, 'Admin HR');
+      saveState();
+      showToast(`"${name}" qo'shildi! Login: "${login}", Parol: "${password}"`);
+      closeModal('modal-add-employee');
+      e.target.reset();
+      renderAll();
+    }
+
+    function closeModal(id) {
+      const el = document.getElementById(id);
+      el.classList.add('hidden');
+      el.classList.remove('flex');
+    }
+
+    function resetDemoData() {
+      localStorage.removeItem(STORAGE_KEY);
+      state = getDefaultState();
+      showToast('Demo ma\'lumotlar boshlang\'ich holatga qaytarildi!', 'info');
+      renderLoginScreen();
+    }
+
+    // --- CHART ---
+    function renderChart() {
+      const ctx = document.getElementById('salesChart');
+      if (!ctx) return;
+      if (salesChartInstance) salesChartInstance.destroy();
+
+      const isDark = document.documentElement.classList.contains('dark');
+      const textColor = isDark ? '#94a3b8' : '#475569';
+      const gridColor = isDark ? 'rgba(148, 163, 184, 0.1)' : 'rgba(148, 163, 184, 0.2)';
+      const storeTotal = state.storeSalesCash + state.storeSalesCard + state.storeSalesNasiya;
+
+      salesChartInstance = new Chart(ctx, {
+        type: 'bar',
+        data: {
+          labels: ['Dushanba', 'Seshanba', 'Chorshanba', 'Payshanba', 'Juma', 'Shanba', 'Bugun'],
+          datasets: [
+            {
+              label: 'Magazin (POS)',
+              data: [3.8, 4.1, 3.9, 4.5, 5.2, 6.1, +(storeTotal / 1e6).toFixed(2)],
+              backgroundColor: '#10b981',
+              borderRadius: 8
+            },
+            {
+              label: 'Oshxona (KDS)',
+              data: [2.4, 2.7, 2.9, 3.1, 3.8, 4.4, +(state.kitchenSalesTotal / 1e6).toFixed(2)],
+              backgroundColor: '#f43f5e',
+              borderRadius: 8
+            }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: { labels: { color: textColor, font: { family: 'Inter', weight: '600' } } }
+          },
+          scales: {
+            x: { ticks: { color: textColor }, grid: { display: false } },
+            y: { ticks: { color: textColor }, grid: { color: gridColor } }
+          }
+        }
+      });
+    }
+
+    setInterval(() => {
+      const clock = document.getElementById('live-clock');
+      if (clock) clock.textContent = getNowFullTime();
+    }, 1000);
+
+    window.addEventListener('DOMContentLoaded', () => {
+      const user = getCurrentUser();
+      if (user) {
+        authenticateUser(user.id);
+      } else {
+        renderLoginScreen();
+      }
+    });
+  </script>
+</body>
+</html>

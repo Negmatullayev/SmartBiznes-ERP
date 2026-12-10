@@ -157,10 +157,10 @@ export function subscribeWorkspaceData(
     activityLogs: [],
   };
 
-  let readyCount = 0;
+  let gotWs = false;
+  let gotEmps = false;
   const markReady = () => {
-    readyCount++;
-    if (readyCount >= 1) {
+    if (gotWs && gotEmps) {
       onUpdate({
         financialSummary: { ...current.financialSummary },
         employees: [...current.employees],
@@ -173,9 +173,19 @@ export function subscribeWorkspaceData(
     }
   };
 
+  const handleSnapshotErr = (err: unknown, op: OperationType, path: string) => {
+    onError(err);
+    const code = (err as { code?: string })?.code;
+    if (code === 'unavailable' || code === 'cancelled') {
+      return;
+    }
+    handleFirestoreError(err, op, path);
+  };
+
   const unsubWs = onSnapshot(
     doc(db, 'workspaces', uid),
     (snap) => {
+      gotWs = true;
       if (snap.exists()) {
         const d = snap.data();
         current.financialSummary = {
@@ -189,8 +199,7 @@ export function subscribeWorkspaceData(
       markReady();
     },
     (err) => {
-      onError(err);
-      handleFirestoreError(err, OperationType.GET, `workspaces/${uid}`);
+      handleSnapshotErr(err, OperationType.GET, `workspaces/${uid}`);
     }
   );
 
@@ -198,6 +207,7 @@ export function subscribeWorkspaceData(
   const unsubEmps = onSnapshot(
     query(collection(db, empPath), where('ownerUid', '==', uid), limit(50)),
     (snap) => {
+      gotEmps = true;
       const items = snap.docs.map((d) => {
         const x = d.data();
         return {
@@ -221,8 +231,7 @@ export function subscribeWorkspaceData(
       markReady();
     },
     (err) => {
-      onError(err);
-      handleFirestoreError(err, OperationType.LIST, empPath);
+      handleSnapshotErr(err, OperationType.LIST, empPath);
     }
   );
 
@@ -250,8 +259,7 @@ export function subscribeWorkspaceData(
       markReady();
     },
     (err) => {
-      onError(err);
-      handleFirestoreError(err, OperationType.LIST, prodPath);
+      handleSnapshotErr(err, OperationType.LIST, prodPath);
     }
   );
 
@@ -275,8 +283,7 @@ export function subscribeWorkspaceData(
       markReady();
     },
     (err) => {
-      onError(err);
-      handleFirestoreError(err, OperationType.LIST, dishPath);
+      handleSnapshotErr(err, OperationType.LIST, dishPath);
     }
   );
 
@@ -305,8 +312,7 @@ export function subscribeWorkspaceData(
       markReady();
     },
     (err) => {
-      onError(err);
-      handleFirestoreError(err, OperationType.LIST, orderPath);
+      handleSnapshotErr(err, OperationType.LIST, orderPath);
     }
   );
 
@@ -331,8 +337,7 @@ export function subscribeWorkspaceData(
       markReady();
     },
     (err) => {
-      onError(err);
-      handleFirestoreError(err, OperationType.LIST, transferPath);
+      handleSnapshotErr(err, OperationType.LIST, transferPath);
     }
   );
 
@@ -355,8 +360,7 @@ export function subscribeWorkspaceData(
       markReady();
     },
     (err) => {
-      onError(err);
-      handleFirestoreError(err, OperationType.LIST, logPath);
+      handleSnapshotErr(err, OperationType.LIST, logPath);
     }
   );
 
@@ -757,12 +761,23 @@ export async function addWorkspaceEmployeeFs(
   },
   existingEmployees: Employee[]
 ): Promise<void> {
+  const cleanName = payload.name.trim();
   const cleanLogin = payload.login.trim().toLowerCase();
+  const cleanPass = payload.password.trim();
+  if (!cleanName) {
+    throw new Error('Xodim ismini kiriting.');
+  }
+  if (!/^[a-zA-Z0-9_.-]+$/.test(cleanLogin)) {
+    throw new Error("Login faqat lotin harflari, raqamlar, nuqta va chiziqchadan (-, _) iborat bo'lishi kerak.");
+  }
+  if (cleanPass.length < 3) {
+    throw new Error("Parol kamida 3 ta belgidan iborat bo'lishi kerak.");
+  }
   if (existingEmployees.some((e) => e.login.toLowerCase() === cleanLogin)) {
     throw new Error('Bu login band! Boshqa login yozing.');
   }
 
-  const pinHash = await hashPinSha256(payload.password);
+  const pinHash = await hashPinSha256(cleanPass);
   const empRef = doc(collection(db, 'workspaces', uid, 'employees'));
   const logRef = doc(collection(db, 'workspaces', uid, 'activityLogs'));
 
@@ -809,6 +824,9 @@ export async function recordExpenseOrAdvanceFs(
   },
   employees: Employee[]
 ): Promise<void> {
+  if (!payload.note.trim()) {
+    throw new Error('Izoh kiriting.');
+  }
   const roundedAmount = Math.max(1000, Math.round(payload.amount));
   const expenseRef = doc(collection(db, 'workspaces', uid, 'expenses'));
   const logRef = doc(collection(db, 'workspaces', uid, 'activityLogs'));
@@ -880,16 +898,25 @@ export async function resetWorkspaceToZeroFs(uid: string): Promise<void> {
   ];
 
   try {
-    const batch = writeBatch(db);
-
+    const deleteRefs = [];
     for (const sub of subcollections) {
       const snap = await getDocs(
         query(collection(db, 'workspaces', uid, sub), where('ownerUid', '==', uid), limit(100))
       );
       for (const d of snap.docs) {
-        batch.delete(d.ref);
+        deleteRefs.push(d.ref);
       }
     }
+
+    for (let i = 0; i < deleteRefs.length; i += 350) {
+      const delBatch = writeBatch(db);
+      for (const ref of deleteRefs.slice(i, i + 350)) {
+        delBatch.delete(ref);
+      }
+      await delBatch.commit();
+    }
+
+    const batch = writeBatch(db);
 
     batch.update(doc(db, 'workspaces', uid), {
       storeSalesCash: 0,

@@ -1,5 +1,12 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { onAuthStateChanged, signInWithPopup, signOut, type User } from 'firebase/auth';
+import {
+  getRedirectResult,
+  onAuthStateChanged,
+  signInWithPopup,
+  signInWithRedirect,
+  signOut,
+  type User,
+} from 'firebase/auth';
 import {
   BarChart3,
   Clock,
@@ -96,8 +103,63 @@ function getFriendlyErrorMessage(err: unknown): string {
   return "Ma'lumotlarni saqlashda xatolik yuz berdi.";
 }
 
+function formatGoogleAuthError(err: unknown): { message: string; offerRedirect: boolean } {
+  const code = typeof err === 'object' && err !== null && 'code' in err ? String((err as { code?: unknown }).code) : '';
+  switch (code) {
+    case 'auth/popup-closed-by-user':
+      return {
+        message: 'Google oynasi yopildi. Davom etish uchun hisobingizni tanlab tasdiqlang.',
+        offerRedirect: false,
+      };
+    case 'auth/cancelled-popup-request':
+      return {
+        message: "Oldingi kirish so'rovi bekor qilindi. Qaytadan tugmani bosing.",
+        offerRedirect: false,
+      };
+    case 'auth/popup-blocked':
+      return {
+        message:
+          'Brauzer qalqib chiquvchi oynani (popup) blokladi. Ruxsat bering yoki pastdagi muqobil usuldan foydalaning.',
+        offerRedirect: true,
+      };
+    case 'auth/network-request-failed':
+      return {
+        message:
+          "Internet aloqasi uzilgan yoki Google serverlariga ulanib bo'lmadi. Internet/VPN ni tekshirib qayta urinib ko'ring.",
+        offerRedirect: false,
+      };
+    case 'auth/unauthorized-domain':
+      return {
+        message: `Ushbu domen (${window.location.hostname}) Firebase ruxsat etilgan domenlar ro'yxatida yo'q.`,
+        offerRedirect: false,
+      };
+    case 'auth/operation-not-allowed':
+      return {
+        message: 'Firebase Console da Google bilan kirish usuli yoqilmagan.',
+        offerRedirect: false,
+      };
+    case 'auth/operation-not-supported-in-this-environment':
+    case 'auth/internal-error':
+      return {
+        message:
+          'Bu brauzer muhitida popup oyna ishlamadi. Pastdagi muqobil kirish usulini sinab ko‘ring.',
+        offerRedirect: true,
+      };
+    default:
+      return {
+        message: code
+          ? `Google hisob bilan kirishda xatolik (${code}). Qayta urinib ko'ring.`
+          : "Google hisob bilan kirishda xatolik yuz berdi.",
+        offerRedirect: true,
+      };
+  }
+}
+
 export default function App() {
   const [isDark, setIsDark] = useState(false);
+  const [isOnline, setIsOnline] = useState(() =>
+    typeof navigator !== 'undefined' ? navigator.onLine : true
+  );
   const [liveClock, setLiveClock] = useState(() => getNowFullTime());
   const [toasts, setToasts] = useState<ToastItem[]>([]);
 
@@ -105,6 +167,7 @@ export default function App() {
   const [firebaseUser, setFirebaseUser] = useState<User | null>(null);
   const [googleSigningIn, setGoogleSigningIn] = useState(false);
   const [googleError, setGoogleError] = useState('');
+  const [showRedirectFallback, setShowRedirectFallback] = useState(false);
 
   const [wsInitializing, setWsInitializing] = useState(false);
   const [wsData, setWsData] = useState<WorkspaceSnapshotData | null>(null);
@@ -134,7 +197,26 @@ export default function App() {
   );
 
   useEffect(() => {
+    const handleOnline = () => setIsOnline(true);
+    const handleOffline = () => {
+      setIsOnline(false);
+      showToast("Internet aloqasi uzildi!", 'warning');
+    };
+    window.addEventListener('online', handleOnline);
+    window.addEventListener('offline', handleOffline);
+    return () => {
+      window.removeEventListener('online', handleOnline);
+      window.removeEventListener('offline', handleOffline);
+    };
+  }, [showToast]);
+
+  useEffect(() => {
     void testConnection();
+    void getRedirectResult(auth).catch((err) => {
+      console.error('Google redirect auth error:', err);
+      const parsed = formatGoogleAuthError(err);
+      setGoogleError(parsed.message);
+    });
     const unsubAuth = onAuthStateChanged(auth, (user) => {
       setFirebaseUser(user);
       setAuthReady(true);
@@ -143,6 +225,9 @@ export default function App() {
         setActiveEmployeeId(null);
         setGateOpen(false);
         setPosCart([]);
+      } else {
+        setGoogleError('');
+        setShowRedirectFallback(false);
       }
     });
     return () => unsubAuth();
@@ -168,7 +253,12 @@ export default function App() {
           (err) => {
             if (!active) return;
             setWsInitializing(false);
-            showToast(getFriendlyErrorMessage(err), 'error');
+            const code = (err as { code?: string })?.code;
+            if (code === 'unavailable') {
+              showToast("Bulutli baza bilan aloqa vaqtincha uzildi. Qayta ulanilmoqda...", 'warning');
+            } else {
+              showToast(getFriendlyErrorMessage(err), 'error');
+            }
           }
         );
       } catch (err) {
@@ -204,17 +294,39 @@ export default function App() {
   };
 
   const handleGoogleSignIn = async () => {
+    if (!navigator.onLine) {
+      setGoogleError("Internet aloqasi uzilgan. Internetni yoqib qayta urinib ko'ring.");
+      return;
+    }
     setGoogleSigningIn(true);
     setGoogleError('');
     try {
       await signInWithPopup(auth, googleProvider);
     } catch (err) {
-      setGoogleError(
-        err instanceof Error && err.message.includes('popup-closed')
-          ? 'Google oyna yopildi. Iltimos qayta urinib ko‘ring.'
-          : "Google hisob bilan kirishda xatolik yuz berdi."
-      );
+      console.error('Google Sign-In Error:', err);
+      const parsed = formatGoogleAuthError(err);
+      setGoogleError(parsed.message);
+      if (parsed.offerRedirect) {
+        setShowRedirectFallback(true);
+      }
     } finally {
+      setGoogleSigningIn(false);
+    }
+  };
+
+  const handleGoogleRedirectSignIn = async () => {
+    if (!navigator.onLine) {
+      setGoogleError("Internet aloqasi uzilgan. Internetni yoqib qayta urinib ko'ring.");
+      return;
+    }
+    setGoogleSigningIn(true);
+    setGoogleError('');
+    try {
+      await signInWithRedirect(auth, googleProvider);
+    } catch (err) {
+      console.error('Google Redirect Error:', err);
+      const parsed = formatGoogleAuthError(err);
+      setGoogleError(parsed.message);
       setGoogleSigningIn(false);
     }
   };
@@ -550,9 +662,12 @@ export default function App() {
         <GoogleAuthGate
           isDark={isDark}
           isSigningIn={googleSigningIn}
+          isOnline={isOnline}
           errorMessage={googleError}
+          showRedirectFallback={showRedirectFallback}
           onToggleTheme={toggleTheme}
           onSignIn={handleGoogleSignIn}
+          onSignInRedirect={handleGoogleRedirectSignIn}
         />
       </>
     );

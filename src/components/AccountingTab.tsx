@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { MinusCircle, X } from 'lucide-react';
 import type { Employee, FinancialSummary } from '../types/erp';
 import { formatMoney, ROLE_CONFIG } from '../utils/format';
@@ -25,6 +25,12 @@ export function AccountingTab({
   const [expAmount, setExpAmount] = useState(500000);
   const [expNote, setExpNote] = useState('');
   const [isSaving, setIsSaving] = useState(false);
+
+  useEffect(() => {
+    if (employees.length > 0 && !employees.some((e) => e.id === expEmpId)) {
+      setExpEmpId(employees[0].id);
+    }
+  }, [employees, expEmpId]);
 
   const storeSalesTotal =
     financialSummary.storeSalesCash +

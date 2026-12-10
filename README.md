@@ -46,4 +46,4 @@ npm start
    ```
 2. **Vercel:** `vercel.com` -> *Add New Project* -> `SmartBiznes-ERP` repositoriyasini tanlang -> *Deploy*.
 3. **Netlify:** `app.netlify.com` -> *Add new site* -> *Import an existing project* -> `SmartBiznes-ERP` repositoriyasini tanlang -> *Deploy*.
-4. *Eslatma:* Backend API (`server.ts`, SQLite) doimiy ishlashi uchun Render, Railway yoki Cloud Run kabi Node.js server xostingi tavsiya etiladi.
+4. **Firebase domenni ruxsat berish:** Vercel yoki Netlify domeningizni (masalan, `smartbiznes-erp.vercel.app`) Firebase Console → **Authentication** → **Settings** → **Authorized domains** ro'yxatiga qo'shing, aks holda Google bilan kirish `auth/unauthorized-domain` xatosini beradi.

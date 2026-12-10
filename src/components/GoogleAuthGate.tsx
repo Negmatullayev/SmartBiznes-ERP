@@ -1,4 +1,17 @@
-import { Cloud, Layers, LogIn, Moon, RefreshCw, ShieldCheck, Sun, WifiOff } from 'lucide-react';
+import { useState } from 'react';
+import {
+  Check,
+  Cloud,
+  Copy,
+  ExternalLink,
+  Layers,
+  LogIn,
+  Moon,
+  RefreshCw,
+  ShieldCheck,
+  Sun,
+  WifiOff,
+} from 'lucide-react';
 
 interface GoogleAuthGateProps {
   isDark: boolean;
@@ -6,6 +19,8 @@ interface GoogleAuthGateProps {
   isOnline: boolean;
   errorMessage: string;
   showRedirectFallback: boolean;
+  unauthorizedDomain: string | null;
+  firebaseProjectId: string;
   onToggleTheme: () => void;
   onSignIn: () => Promise<void>;
   onSignInRedirect: () => Promise<void>;
@@ -17,10 +32,27 @@ export function GoogleAuthGate({
   isOnline,
   errorMessage,
   showRedirectFallback,
+  unauthorizedDomain,
+  firebaseProjectId,
   onToggleTheme,
   onSignIn,
   onSignInRedirect,
 }: GoogleAuthGateProps) {
+  const [copied, setCopied] = useState(false);
+
+  const authSettingsUrl = `https://console.firebase.google.com/project/${firebaseProjectId}/authentication/settings`;
+
+  const handleCopyDomain = async () => {
+    if (!unauthorizedDomain) return;
+    try {
+      await navigator.clipboard.writeText(unauthorizedDomain);
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 2000);
+    } catch {
+      // Ignore clipboard failure
+    }
+  };
+
   return (
     <div className="min-h-screen flex items-center justify-center p-4 bg-gradient-to-br from-slate-950 via-slate-900 to-indigo-950 text-white">
       <div className="max-w-lg w-full bg-white dark:bg-slate-900 text-slate-900 dark:text-white rounded-3xl shadow-2xl border border-slate-200 dark:border-slate-800 p-8 space-y-6">
@@ -85,8 +117,39 @@ export function GoogleAuthGate({
         )}
 
         {errorMessage && (
-          <div className="p-3 rounded-xl bg-rose-50 dark:bg-rose-950/60 border border-rose-200 dark:border-rose-800 text-xs font-bold text-rose-600 dark:text-rose-400 leading-relaxed">
-            {errorMessage}
+          <div className="p-3.5 rounded-2xl bg-rose-50 dark:bg-rose-950/60 border border-rose-200 dark:border-rose-800 text-xs text-rose-700 dark:text-rose-300 space-y-2.5 leading-relaxed">
+            <p className="font-bold">{errorMessage}</p>
+            {unauthorizedDomain && (
+              <div className="pt-2 border-t border-rose-200/80 dark:border-rose-800/70 space-y-2 text-[11px] font-medium">
+                <p>
+                  Buni tuzatish uchun Firebase Console&apos;da{' '}
+                  <strong>Authentication → Settings → Authorized domains</strong> bo&apos;limiga quyidagi
+                  domenni qo&apos;shing:
+                </p>
+                <div className="flex items-center justify-between gap-2 p-2 rounded-xl bg-white/80 dark:bg-slate-900/80 border border-rose-200 dark:border-rose-800/80">
+                  <code className="font-mono font-bold text-slate-900 dark:text-white truncate">
+                    {unauthorizedDomain}
+                  </code>
+                  <button
+                    type="button"
+                    onClick={() => void handleCopyDomain()}
+                    className="px-2.5 py-1 rounded-lg bg-slate-900 dark:bg-slate-800 text-white font-bold flex items-center gap-1 shrink-0"
+                  >
+                    {copied ? <Check className="w-3 h-3 text-emerald-400" /> : <Copy className="w-3 h-3" />}
+                    <span>{copied ? 'Nusxalandi' : 'Nusxalash'}</span>
+                  </button>
+                </div>
+                <a
+                  href={authSettingsUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1.5 font-bold text-indigo-700 dark:text-indigo-400 hover:underline"
+                >
+                  <span>Firebase Console → Authorized domains ni ochish</span>
+                  <ExternalLink className="w-3.5 h-3.5" />
+                </a>
+              </div>
+            )}
           </div>
         )}
 

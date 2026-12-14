@@ -69,18 +69,30 @@ function toMillis(val: unknown): number {
 export async function ensureWorkspaceInitialized(user: User): Promise<void> {
   const uid = user.uid;
   const profileRef = doc(db, 'users', uid, 'private', 'info');
+  let profileExists = false;
   try {
     const profileSnap = await getDoc(profileRef);
-    if (!profileSnap.exists()) {
+    profileExists = profileSnap.exists();
+  } catch (error) {
+    handleFirestoreError(error, OperationType.GET, `users/${uid}/private/info`);
+  }
+
+  if (!profileExists) {
+    const resolvedEmail = (
+      user.email ||
+      user.providerData?.find((p) => p.email)?.email ||
+      'no-email@example.com'
+    ).slice(0, 160);
+    try {
       await setDoc(profileRef, {
         ownerUid: uid,
         displayName: (user.displayName || 'Foydalanuvchi').slice(0, 120),
-        email: (user.email || 'no-email@example.com').slice(0, 160),
+        email: resolvedEmail,
         createdAt: serverTimestamp(),
       });
+    } catch (error) {
+      handleFirestoreError(error, OperationType.WRITE, `users/${uid}/private/info`);
     }
-  } catch (error) {
-    handleFirestoreError(error, OperationType.WRITE, `users/${uid}/private/info`);
   }
 
   const wsRef = doc(db, 'workspaces', uid);

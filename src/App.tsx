@@ -36,7 +36,9 @@ import { GoogleAuthGate } from './components/GoogleAuthGate';
 import { KitchenStockTab } from './components/KitchenStockTab';
 import { KitchenTab } from './components/KitchenTab';
 import { LoginScreen } from './components/LoginScreen';
+import { OfflineIndicator } from './components/OfflineIndicator';
 import { PosTab } from './components/PosTab';
+import { PWAInstallButton } from './components/PWAInstallButton';
 import { StoreReportTab } from './components/StoreReportTab';
 import { ToastContainer, type ToastItem } from './components/ToastContainer';
 import { WarehouseTab } from './components/WarehouseTab';
@@ -184,6 +186,8 @@ export default function App() {
   const [unauthorizedDomain, setUnauthorizedDomain] = useState<string | null>(null);
 
   const [wsInitializing, setWsInitializing] = useState(false);
+  const [wsError, setWsError] = useState<string | null>(null);
+  const [wsRetryCount, setWsRetryCount] = useState(0);
   const [wsData, setWsData] = useState<WorkspaceSnapshotData | null>(null);
 
   const [activeEmployeeId, setActiveEmployeeId] = useState<string | null>(null);
@@ -253,6 +257,7 @@ export default function App() {
     let active = true;
     let unsubWs: (() => void) | null = null;
     setWsInitializing(true);
+    setWsError(null);
 
     void (async () => {
       try {
@@ -263,6 +268,7 @@ export default function App() {
           (snapshot) => {
             if (!active) return;
             setWsData(snapshot);
+            setWsError(null);
             setWsInitializing(false);
           },
           (err) => {
@@ -272,14 +278,18 @@ export default function App() {
             if (code === 'unavailable') {
               showToast("Bulutli baza bilan aloqa vaqtincha uzildi. Qayta ulanilmoqda...", 'warning');
             } else {
-              showToast(getFriendlyErrorMessage(err), 'error');
+              const msg = getFriendlyErrorMessage(err);
+              setWsError(msg);
+              showToast(msg, 'error');
             }
           }
         );
       } catch (err) {
         if (!active) return;
         setWsInitializing(false);
-        showToast(getFriendlyErrorMessage(err), 'error');
+        const msg = getFriendlyErrorMessage(err);
+        setWsError(msg);
+        showToast(msg, 'error');
       }
     })();
 
@@ -287,7 +297,7 @@ export default function App() {
       active = false;
       if (unsubWs) unsubWs();
     };
-  }, [firebaseUser, showToast]);
+  }, [firebaseUser, wsRetryCount, showToast]);
 
   useEffect(() => {
     const timer = window.setInterval(() => {
@@ -678,6 +688,7 @@ export default function App() {
     return (
       <>
         <ToastContainer toasts={toasts} />
+        <OfflineIndicator />
         <GoogleAuthGate
           isDark={isDark}
           isSigningIn={googleSigningIn}
@@ -694,10 +705,43 @@ export default function App() {
     );
   }
 
+  if (firebaseUser && wsError && !wsData) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-slate-950 text-white p-4">
+        <ToastContainer toasts={toasts} />
+        <OfflineIndicator />
+        <div className="max-w-md w-full bg-slate-900 border border-slate-800 rounded-3xl p-7 text-center space-y-4">
+          <div className="w-12 h-12 rounded-2xl bg-rose-500/20 text-rose-400 flex items-center justify-center mx-auto">
+            <Layers className="w-6 h-6" />
+          </div>
+          <h2 className="text-lg font-extrabold">Bulutli bazaga ulanib bo&apos;lmadi</h2>
+          <p className="text-xs text-slate-400 leading-relaxed">{wsError}</p>
+          <div className="flex flex-col sm:flex-row gap-2.5 pt-2">
+            <button
+              type="button"
+              onClick={() => setWsRetryCount((c) => c + 1)}
+              className="flex-1 py-2.5 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold"
+            >
+              Qayta urinish
+            </button>
+            <button
+              type="button"
+              onClick={() => void handleGoogleSignOut()}
+              className="flex-1 py-2.5 px-4 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold"
+            >
+              Google hisobdan chiqish
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   if (!wsData || !activeUser) {
     return (
       <>
         <ToastContainer toasts={toasts} />
+        <OfflineIndicator />
         <LoginScreen
           demoAccounts={demoAccounts}
           isDark={isDark}
@@ -738,6 +782,7 @@ export default function App() {
   return (
     <>
       <ToastContainer toasts={toasts} />
+      <OfflineIndicator />
 
       {gateOpen && (
         <FaceIdLockGate
@@ -980,6 +1025,8 @@ export default function App() {
                 <span>Face ID: Ishdan Chiqish</span>
               </button>
             )}
+
+            <PWAInstallButton className="w-full" />
 
             <button
               type="button"

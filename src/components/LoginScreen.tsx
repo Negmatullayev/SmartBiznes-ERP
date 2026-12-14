@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react';
 import { Layers, Lock, LogIn, Moon, ScanFace, Sun, User } from 'lucide-react';
 import type { DemoAccountChip } from '../types/erp';
 import { ROLE_CONFIG } from '../utils/format';
+import { PWAInstallButton } from './PWAInstallButton';
 
 interface LoginScreenProps {
   demoAccounts: DemoAccountChip[];
@@ -126,6 +127,10 @@ export function LoginScreen({
                 <span>{isLoading ? 'Tekshirilmoqda...' : 'Tizimga Kirish'}</span>
               </button>
             </form>
+
+            <div className="mt-3">
+              <PWAInstallButton className="w-full" />
+            </div>
           </div>
 
           <div className="mt-6 pt-4 border-t border-slate-100 dark:border-slate-800 space-y-2 text-xs text-slate-500 dark:text-slate-400">

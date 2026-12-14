@@ -12,6 +12,7 @@ import {
   Sun,
   WifiOff,
 } from 'lucide-react';
+import { PWAInstallButton } from './PWAInstallButton';
 
 interface GoogleAuthGateProps {
   isDark: boolean;
@@ -175,6 +176,8 @@ export function GoogleAuthGate({
               <span>Muqobil usul (Redirect orqali kirish)</span>
             </button>
           )}
+
+          <PWAInstallButton className="w-full" />
         </div>
 
         <div className="pt-4 border-t border-slate-100 dark:border-slate-800 text-xs text-slate-500 dark:text-slate-400 flex items-center justify-between">
